@@ -154,6 +154,7 @@ async function excel(rows) {
       Shape: shapeName(item.shape),
       Type: item.type,
       "Weight (ct)": formatDecimal(item.weight),
+      Pieces: wholePieces(item.pieces ?? 0),
       "Size (mm)": normalizeSize(item.size),
       SKU: item.sku,
       Group: item.group,
