@@ -2557,9 +2557,11 @@ export default function Challan() {
     () =>
       accessibleRecords
         .filter((item) => {
-          const matchAge =
-            agingFilter === "all" ||
-            challanAging(item, clock).status === agingFilter;
+          const agingStatus =
+            Number(item.stage) < 4
+              ? challanAging(item, clock).status
+              : "complete";
+          const matchAge = agingFilter === "all" || agingStatus === agingFilter;
           const created =
             timestampMs(item.createdAt) || Number(item.createdAtMs || 0);
           const hours = created ? (clock - created) / 3600000 : 0;
@@ -5266,20 +5268,6 @@ export default function Challan() {
             ))}{" "}
           </select>{" "}
         </label>{" "}
-        <label>
-          {" "}
-          Aging{" "}
-          <select
-            value={agingFilter}
-            onChange={(event) => setAgingFilter(event.target.value)}
-          >
-            {" "}
-            <option value="all">All</option>{" "}
-            <option value="green">Green</option>{" "}
-            <option value="yellow">Yellow</option>{" "}
-            <option value="red">Red</option>{" "}
-          </select>{" "}
-        </label>{" "}
         {Number(tab) === 4 && (
           <label>
             Payment Status
@@ -5331,14 +5319,25 @@ export default function Challan() {
             ["yellow", "Yellow", "60 hours"],
             ["red", "Red", "5 days"],
           ].map(([status, label, timing]) => (
-            <div key={status} className={status}>
+            <button
+              key={status}
+              type="button"
+              className={`${status}${agingFilter === status ? " active" : ""}`}
+              aria-label={`Filter challans: ${label}, ${timing}`}
+              aria-pressed={agingFilter === status}
+              onClick={() =>
+                setAgingFilter((current) =>
+                  current === status ? "all" : status,
+                )
+              }
+            >
               {" "}
               <span>
                 {" "}
                 <i /> {label}{" "}
               </span>{" "}
               <small>{timing}</small>{" "}
-            </div>
+            </button>
           ))}{" "}
         </aside>{" "}
       </div>{" "}

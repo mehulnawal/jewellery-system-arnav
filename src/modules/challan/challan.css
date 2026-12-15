@@ -963,10 +963,28 @@ html[data-theme="dark"] .challan-pricing span {
   margin-left: auto;
   padding: 0 2px;
 }
-.challan-aging-legend > div {
+.challan-aging-legend > button {
   display: grid;
   gap: 3px;
   min-width: 58px;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+.challan-aging-legend > button:hover {
+  transform: translateY(-1px);
+}
+.challan-aging-legend > button.active {
+  border-color: var(--ui-emerald);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-emerald) 22%, transparent);
+}
+.challan-aging-legend > button:focus-visible {
+  outline: 2px solid var(--ui-emerald);
+  outline-offset: 2px;
 }
 .challan-aging-legend span {
   align-items: center;
@@ -2355,7 +2373,7 @@ html[data-theme="dark"] .challan-view-summary {
 .challan-aging-legend {
   gap: 12px;
 }
-.challan-aging-legend > div {
+.challan-aging-legend > button {
   background: var(--ui-surface-subtle, #f8fafc);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
@@ -2506,7 +2524,7 @@ html[data-theme="dark"] .challan-view-summary {
   gap: 16px;
 }
 html[data-theme="dark"] .challan-filters,
-html[data-theme="dark"] .challan-aging-legend > div,
+html[data-theme="dark"] .challan-aging-legend > button,
 html[data-theme="dark"] .item-head,
 html[data-theme="dark"] .challan-item {
   background: #182231;
