@@ -15,6 +15,7 @@ export const INVENTORY_IMPORT_HEADERS = [
   "Shape",
   "Size (mm)",
   "Weight (ct)",
+  "Pieces",
   "BOX",
 ];
 export const INVENTORY_IMPORT_FIELD_HEADERS = {
@@ -22,7 +23,8 @@ export const INVENTORY_IMPORT_FIELD_HEADERS = {
   shape: INVENTORY_IMPORT_HEADERS[1],
   size: INVENTORY_IMPORT_HEADERS[2],
   weight: INVENTORY_IMPORT_HEADERS[3],
-  box: INVENTORY_IMPORT_HEADERS[4],
+  pieces: INVENTORY_IMPORT_HEADERS[4],
+  box: INVENTORY_IMPORT_HEADERS[5],
 };
 
 export const formatDecimal = (value) => {

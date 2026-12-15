@@ -899,6 +899,10 @@ function ImportTemplates({
               <RuleSection title="Optional Field">
                 <ul>
                   <li>
+                    <b>Pieces</b>: Leave it blank to import as 0, or enter a
+                    whole number of 0 or more.
+                  </li>
+                  <li>
                     <b>BOX</b>: Leave it blank if not needed, or enter a box
                     code such as <b>AB29</b>.
                   </li>

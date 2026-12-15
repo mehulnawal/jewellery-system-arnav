@@ -582,6 +582,7 @@ function ImportPreview({ rows, onClose, onImport }) {
               "Shape",
               "Type",
               "Weight (ct)",
+              "Pieces",
               "Size (mm)",
               "SKU",
               "BOX",
@@ -597,6 +598,7 @@ function ImportPreview({ rows, onClose, onImport }) {
               <td>{shapeName(row.shape)}</td>
               <td>{row.type}</td>
               <td>{row.weight}</td>
+              <td>{row.pieces}</td>
               <td>{normalizeSize(row.size)}</td>
               <td>{row.sku}</td>
               <td
@@ -626,7 +628,7 @@ function ImportPreview({ rows, onClose, onImport }) {
           <Icon n="close" />
         </button>
         <h3>Import preview</h3>
-        <p>Box is optional; supplied values must follow the Box format.</p>
+        <p>Pieces defaults to 0 when blank. Box is optional.</p>
         <section className="inventory-import-section">
           <header>
             <b>Ready to import</b>
@@ -931,6 +933,11 @@ export default function Inventory() {
           type = norm(row[INVENTORY_IMPORT_FIELD_HEADERS.type]).toUpperCase(),
           size = normalizeSize(row[INVENTORY_IMPORT_FIELD_HEADERS.size]),
           weight = Number(row[INVENTORY_IMPORT_FIELD_HEADERS.weight]),
+          rawPieces = row[INVENTORY_IMPORT_FIELD_HEADERS.pieces],
+          piecesText =
+            rawPieces == null || String(rawPieces).trim() === ""
+              ? "0"
+              : String(rawPieces).trim(),
           box = normalizeBox(
             row[INVENTORY_IMPORT_FIELD_HEADERS.box] ?? row.Box,
           ),
@@ -941,6 +948,12 @@ export default function Inventory() {
         if (!isValidSize(size, allowDimensions)) errors.push("Invalid size");
         if (!Number.isFinite(weight) || weight <= 0)
           errors.push("Invalid weight");
+        let pieces = 0;
+        try {
+          pieces = wholePieces(piecesText, "Pieces");
+        } catch {
+          errors.push("Pieces must be a whole number of 0 or more");
+        }
         if (!isValidBox(box)) errors.push("Invalid Box");
         const generatedSku = sku({ shape, type, size });
         if (seen.has(generatedSku)) errors.push("Duplicate SKU");
@@ -951,6 +964,7 @@ export default function Inventory() {
           type,
           size,
           weight,
+          pieces,
           box,
           group: group(size),
           sku: generatedSku,
