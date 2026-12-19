@@ -2640,6 +2640,37 @@ export default function Challan() {
       return { ...state, items };
     });
   };
+  const inventoryAvailableForLine = (lineIndex) => {
+    if (editingId) return inventory;
+    const priorUsage = new Map();
+    for (const item of form.items.slice(0, lineIndex)) {
+      if (!item.inventoryId) continue;
+      const current = priorUsage.get(item.inventoryId) || {
+        weightMillis: 0n,
+        pieces: 0,
+      };
+      try {
+        current.weightMillis += weightMillis(item.weight || 0);
+      } catch {
+        // While a field is mid-edit, keep rendering and let normal validation report it.
+      }
+      current.pieces += pieceValue(item.pieces);
+      priorUsage.set(item.inventoryId, current);
+    }
+    return inventory.map((source) => {
+      const used = priorUsage.get(source.id);
+      if (!used) return source;
+      return {
+        ...source,
+        weight: fromMillis(
+          weightMillis(source.weight || 0) > used.weightMillis
+            ? weightMillis(source.weight || 0) - used.weightMillis
+            : 0n,
+        ),
+        pieces: Math.max(0, stockPieces(source) - used.pieces),
+      };
+    });
+  };
   const selectSku = (id, selected) => {
     setForm((state) => {
       const items = state.items.map((item) =>
@@ -3031,7 +3062,9 @@ export default function Challan() {
           });
         });
       } else {
-        const saved = await createStageOneChallan(db, record);
+        const saved = await createStageOneChallan(db, record, {
+          allowRepeatedInventoryItems: true,
+        });
         Object.assign(record, saved);
       }
       void writeActivity({
@@ -4888,7 +4921,7 @@ export default function Challan() {
                   <InventoryPicker
                     value={item.sku}
                     inventoryId={item.inventoryId}
-                    inventory={inventory}
+                    inventory={inventoryAvailableForLine(index)}
                     error={inventoryError}
                     onChange={(value) => itemChange(item.id, "sku", value)}
                     onSelect={(selected) => selectSku(item.id, selected)}
