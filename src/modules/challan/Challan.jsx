@@ -11,6 +11,7 @@ import {
   buildChallanPrint,
   buildChallanListPrint,
   angadiaServiceText,
+  formatChallanDate,
 } from "../../utils/challanPrint.js";
 import AngadiaCheckbox from "./AngadiaCheckbox.jsx";
 import {
@@ -886,7 +887,7 @@ export const FinalInvoiceModal = ({
           <div>
             <h3>Final Invoice Review</h3>
             <small>
-              {record.number} · {record.date} · {record.party}
+              {record.number} · {formatChallanDate(record.date)} · {record.party}
             </small>
           </div>
           <button
@@ -4285,9 +4286,9 @@ export default function Challan() {
               <p>
                 {" "}
                 Date:{" "}
-                {viewRecord.date ||
-                  formatStageDate(stageEnteredAt(viewRecord, 1)) ||
-                  "-"}
+                {viewRecord.date
+                  ? formatChallanDate(viewRecord.date)
+                  : formatStageDate(stageEnteredAt(viewRecord, 1)) || "-"}
                 {types.length
                   ? ` · Type / CVD / HP: ${types.join(", ")}`
                   : ""}{" "}
@@ -4899,10 +4900,10 @@ export default function Challan() {
                 </span>{" "}
                 <span>Width</span>
                 <span>Shape</span> <span>Size</span> <span>Type</span>{" "}
+                <span>{advancedEditing ? "Issued Pieces" : "Pieces"}</span>
                 <span>
                   {advancedEditing ? "Issued Weight" : "Weight / Carat"}
                 </span>
-                <span>{advancedEditing ? "Issued Pieces" : "Pieces"}</span>
                 {advancedEditing && (
                   <>
                     <span>Return Weight</span>
@@ -4950,7 +4951,7 @@ export default function Challan() {
                       <small role="alert">{widthError(item.width)}</small>
                     )}
                   </label>
-                  {["shape", "size", "type", "weight", "pieces"].map((key) => (
+                  {["shape", "size", "type", "pieces", "weight"].map((key) => (
                     <input
                       key={key}
                       type={
@@ -5092,10 +5093,10 @@ export default function Challan() {
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
+                <strong aria-label="Total Pieces">{pricing.pieces} pcs</strong>
                 <strong aria-label="Total Weight">
                   {pricing.weight.toFixed(3)} ct
                 </strong>
-                <strong aria-label="Total Pieces">{pricing.pieces} pcs</strong>
                 {advancedEditing && (
                   <>
                     <strong aria-label="Total Return Weight">
@@ -5451,7 +5452,17 @@ export default function Challan() {
                 )}
               </div>{" "}
               <span>{row.items.map((item) => item.sku).join(", ")}</span>{" "}
-              <time>{row.date}</time>{" "}
+              <div className="challan-date-cell">
+                <time dateTime={row.date}>{formatChallanDate(row.date)}</time>
+                <button
+                  type="button"
+                  className="challan-row-print"
+                  onClick={() => printChallan(row)}
+                  aria-label={`Print Challan ${row.number}`}
+                >
+                  Print
+                </button>
+              </div>{" "}
               <b>
                 {" "}
                 {row.items.reduce(
