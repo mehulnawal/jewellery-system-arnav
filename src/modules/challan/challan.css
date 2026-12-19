@@ -978,6 +978,15 @@ html[data-theme="dark"] .challan-pricing span {
 .challan-aging-legend > button:hover {
   transform: translateY(-1px);
 }
+.challan-aging-legend > button.all-challans {
+  min-width: 112px;
+}
+.challan-aging-legend > button.all-challans span {
+  color: var(--ui-text);
+  font-size: 0.75rem;
+  text-transform: none;
+  white-space: nowrap;
+}
 .challan-aging-legend > button.active {
   border-color: var(--ui-emerald);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-emerald) 22%, transparent);
@@ -2414,16 +2423,18 @@ html[data-theme="dark"] .challan-view-summary {
   gap: 4px;
 }
 .challan-row .challan-row-print {
-  background: var(--ui-surface-subtle, #f8fafc);
-  border: 1px solid var(--ui-border);
-  color: var(--ui-text);
-  font-size: 0.6875rem;
+  background: #2563eb;
+  border: 1px solid #2563eb;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 750;
   line-height: 1.2;
-  padding: 3px 8px;
+  padding: 5px 10px;
 }
 .challan-row .challan-row-print:hover {
-  border-color: var(--ui-emerald);
-  color: var(--ui-emerald);
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #fff;
 }
 .challan-row > span:nth-child(2) {
   line-height: 1.45;

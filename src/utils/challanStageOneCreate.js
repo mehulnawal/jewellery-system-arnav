@@ -1,7 +1,10 @@
 import { doc, serverTimestamp } from "firebase/firestore";
 import { runTransaction } from "../firebase/businessWrites.js";
 import { normalizeSize } from "./dimensions.js";
-import { prepareNumberClaim } from "./numberRegistry.js";
+import {
+  prepareNextChallanNumberClaim,
+  prepareNumberClaim,
+} from "./numberRegistry.js";
 import {
   fromMillis,
   normalizeWeight,
@@ -63,17 +66,33 @@ export function stageOneInventoryDeduction(item, stock) {
 export async function createStageOneChallan(
   db,
   record,
-  { allowRepeatedInventoryItems = false } = {},
+  {
+    allowRepeatedInventoryItems = false,
+    autoGenerateNumber = false,
+  } = {},
 ) {
   return runTransaction(db, async (tx) => {
     const now = Date.now();
-    const claimNumber = await prepareNumberClaim(
-      tx,
-      db,
-      "challan",
-      record.number,
-      record.id,
-    );
+    let challanRecord = record;
+    let claimNumber;
+    if (autoGenerateNumber) {
+      const generated = await prepareNextChallanNumberClaim(
+        tx,
+        db,
+        record.number,
+        record.id,
+      );
+      challanRecord = { ...record, number: generated.number };
+      claimNumber = generated.claim;
+    } else {
+      claimNumber = await prepareNumberClaim(
+        tx,
+        db,
+        "challan",
+        record.number,
+        record.id,
+      );
+    }
     if (
       !allowRepeatedInventoryItems &&
       new Set(record.items.map((item) => item.inventoryId)).size !==
@@ -136,14 +155,14 @@ export async function createStageOneChallan(
     for (const item of record.items)
       issuedItems.push({ ...item, sourceInventoryId: item.inventoryId });
     const savedRecord = {
-      ...record,
+      ...challanRecord,
       items: issuedItems,
       createdAt: serverTimestamp(),
       createdAtMs: now,
       stageHistory: { stage1: { enteredAtMs: now } },
     };
     claimNumber();
-    tx.set(doc(db, "challans", record.id), savedRecord);
+    tx.set(doc(db, "challans", challanRecord.id), savedRecord);
     return { ...savedRecord, createdAt: now };
   });
 }

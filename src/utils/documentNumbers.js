@@ -40,3 +40,25 @@ export const numberRegistryCollection = (kind) =>
 // Valid Challan numbers contain exactly one slash; document IDs cannot contain it.
 export const numberRegistryKey = (kind, value) =>
   kind === "challan" ? value.replace("/", "-") : value;
+
+export function nextChallanNumber(used, startNumber = "B3/15") {
+  const match = /^([A-Z])(\d+)\/([1-9]\d*)$/.exec(startNumber);
+  if (!match) throw new Error("Automatic Challan number start is invalid.");
+  const letter = match[1];
+  const startSeries = Number(match[2]);
+  const startSuffix = Number(match[3]);
+  if (
+    !Number.isSafeInteger(startSeries) ||
+    !Number.isSafeInteger(startSuffix) ||
+    startSuffix > 100
+  )
+    throw new Error("Automatic Challan number start is invalid.");
+  for (let offset = 0; offset < 1000000; offset++) {
+    const position = startSuffix - 1 + offset;
+    const series = startSeries + Math.floor(position / 100);
+    const suffix = (position % 100) + 1;
+    const candidate = `${letter}${series}/${suffix}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  throw new Error("No Challan numbers remain in the automatic series.");
+}

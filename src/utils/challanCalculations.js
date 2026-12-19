@@ -364,6 +364,23 @@ export function stageTwoPricedItems(record) {
       : item,
   );
 }
+// Stage 2 displays the sale value of the quantity kept by the customer.
+// Stage 1 quote values remain available separately for invoice history.
+export function stageTwoSaleFinancials(item) {
+  if (item.pricingVersion !== WEIGHT_RATE_PRICING)
+    return stageOneFinancials(item);
+  const soldWeight = normalizeWeight(item.soldWeight ?? 0, "Sold Weight");
+  if (soldWeight === 0)
+    return {
+      amount: strictMoney(item.amount, "Price / Carat"),
+      discount: Number(item.discount || 0),
+      grossAmount: 0,
+      discountAmount: 0,
+      netAmount: 0,
+      pricingVersion: WEIGHT_RATE_PRICING,
+    };
+  return priceWeightedItem(soldWeight, item.amount, item.discount);
+}
 export function invoiceFromStageTwo(items, partialFinalAmounts = []) {
   const reviewed = invoiceReviewRows(items);
   let originalTotal = 0n,

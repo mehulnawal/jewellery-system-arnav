@@ -3,6 +3,7 @@ import {
   stageOneFinancials,
   settlementForRecord,
   stageTwoPricedItems,
+  stageTwoSaleFinancials,
   WEIGHT_RATE_PRICING,
   weightMillis,
   fromMillis,
@@ -159,13 +160,22 @@ export function buildChallanPrint(record) {
       name: "Net Amount",
       cell: (item) =>
         amountOrUnknown(
-          stage >= 3 ? item.finalAmount : pricing(item).netAmount,
+          stage >= 3
+            ? item.finalAmount
+            : stage === 2
+              ? stageTwoSaleFinancials(item).netAmount
+              : pricing(item).netAmount,
         ),
       footer: () =>
         "&#8377;" +
         total(
           items,
-          (item) => (stage >= 3 ? item.finalAmount : pricing(item).netAmount),
+          (item) =>
+            stage >= 3
+              ? item.finalAmount
+              : stage === 2
+                ? stageTwoSaleFinancials(item).netAmount
+                : pricing(item).netAmount,
           "money",
         ),
     },

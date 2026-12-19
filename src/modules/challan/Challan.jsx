@@ -64,6 +64,7 @@ import {
   stageTwoTotals,
   stageTwoPriceItem,
   stageTwoPricedItems,
+  stageTwoSaleFinancials,
   settlementForRecord,
   matchesSettlementFilter,
   strictMoney,
@@ -104,6 +105,7 @@ import {
   CHALLAN_NUMBER_HELP,
   CHALLAN_NUMBER_PATTERN,
   documentNumberError,
+  nextChallanNumber,
 } from "../../utils/documentNumbers.js";
 import {
   prepareNumberClaim,
@@ -1485,8 +1487,8 @@ export const StageTwoView = ({ items }) => (
               <td>{viewWeight(item.soldWeight)}</td>
               <td>{viewCurrency(item.amount)}</td>
               <td>{viewPercent(item.discount)}</td>
-              <td>{viewCurrency(stageOneGross(item))}</td>
-              <td>{viewCurrency(stageOneNet(item))}</td>
+              <td>{viewCurrency(stageTwoSaleFinancials(item).grossAmount)}</td>
+              <td>{viewCurrency(stageTwoSaleFinancials(item).netAmount)}</td>
             </tr>
           ))}
         </tbody>
@@ -1516,10 +1518,22 @@ export const StageTwoView = ({ items }) => (
             <td />
             <td />
             <td>
-              <strong>{viewCurrency(sumStoredBy(items, stageOneGross))}</strong>
+              <strong>
+                {viewCurrency(
+                  sumStoredBy(items, (item) =>
+                    stageTwoSaleFinancials(item).grossAmount,
+                  ),
+                )}
+              </strong>
             </td>
             <td>
-              <strong>{viewCurrency(sumStoredBy(items, stageOneNet))}</strong>
+              <strong>
+                {viewCurrency(
+                  sumStoredBy(items, (item) =>
+                    stageTwoSaleFinancials(item).netAmount,
+                  ),
+                )}
+              </strong>
             </td>
           </tr>
         </tfoot>
@@ -2301,6 +2315,10 @@ export default function Challan() {
     [isAdmin, user?.role, user?.permissions],
   );
   const [records, setRecords] = useState([]);
+  const nextAutoChallanNumber = useMemo(
+    () => nextChallanNumber(new Set(records.map((record) => record.number))),
+    [records],
+  );
   const [angadiaSaving, setAngadiaSaving] = useState({});
   const [angadiaDraft, setAngadiaDraft] = useState({});
   const [angadiaErrors, setAngadiaErrors] = useState({});
@@ -2434,7 +2452,7 @@ export default function Challan() {
         setFormError("");
         setChallanFieldErrors({});
         setForm({
-          number: "",
+          number: nextAutoChallanNumber,
           date: today(),
           party: "",
           notes: "",
@@ -2455,7 +2473,14 @@ export default function Challan() {
       }
       navigate(location.pathname, { replace: true, state: null });
     });
-  }, [location.pathname, location.state, navigate, isAdmin, permittedStages]);
+  }, [
+    location.pathname,
+    location.state,
+    navigate,
+    isAdmin,
+    permittedStages,
+    nextAutoChallanNumber,
+  ]);
   useEffect(
     () =>
       onSnapshot(
@@ -3065,6 +3090,7 @@ export default function Challan() {
       } else {
         const saved = await createStageOneChallan(db, record, {
           allowRepeatedInventoryItems: true,
+          autoGenerateNumber: true,
         });
         Object.assign(record, saved);
       }
@@ -4777,8 +4803,8 @@ export default function Challan() {
                       ? CHALLAN_NUMBER_PATTERN
                       : undefined
                   }
-                  readOnly={Boolean(editingId) && !isAdmin}
-                  placeholder="B35/1"
+                  readOnly={!editingId || !isAdmin}
+                  placeholder="B3/15"
                   aria-describedby="challan-number-help challan-number-error"
                   aria-invalid={Boolean(challanFieldErrors.number)}
                   onChange={(event) => {
@@ -4790,7 +4816,11 @@ export default function Challan() {
                     setForm({ ...form, number: event.target.value });
                   }}
                 />
-                <small id="challan-number-help">{CHALLAN_NUMBER_HELP}</small>
+                <small id="challan-number-help">
+                  {editingId
+                    ? CHALLAN_NUMBER_HELP
+                    : "Auto-generated sequentially from B3/15."}
+                </small>
                 <small id="challan-number-error" role="alert">
                   {challanFieldErrors.number}
                 </small>
@@ -4900,10 +4930,17 @@ export default function Challan() {
                 </span>{" "}
                 <span>Width</span>
                 <span>Shape</span> <span>Size</span> <span>Type</span>{" "}
-                <span>{advancedEditing ? "Issued Pieces" : "Pieces"}</span>
-                <span>
-                  {advancedEditing ? "Issued Weight" : "Weight / Carat"}
-                </span>
+                {advancedEditing ? (
+                  <>
+                    <span>Issued Weight</span>
+                    <span>Issued Pieces</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Pieces</span>
+                    <span>Weight / Carat</span>
+                  </>
+                )}
                 {advancedEditing && (
                   <>
                     <span>Return Weight</span>
@@ -4951,7 +4988,10 @@ export default function Challan() {
                       <small role="alert">{widthError(item.width)}</small>
                     )}
                   </label>
-                  {["shape", "size", "type", "pieces", "weight"].map((key) => (
+                  {(advancedEditing
+                    ? ["shape", "size", "type", "weight", "pieces"]
+                    : ["shape", "size", "type", "pieces", "weight"]
+                  ).map((key) => (
                     <input
                       key={key}
                       type={
@@ -5093,10 +5133,25 @@ export default function Challan() {
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
-                <strong aria-label="Total Pieces">{pricing.pieces} pcs</strong>
-                <strong aria-label="Total Weight">
-                  {pricing.weight.toFixed(3)} ct
-                </strong>
+                {advancedEditing ? (
+                  <>
+                    <strong aria-label="Total Weight">
+                      {pricing.weight.toFixed(3)} ct
+                    </strong>
+                    <strong aria-label="Total Pieces">
+                      {pricing.pieces} pcs
+                    </strong>
+                  </>
+                ) : (
+                  <>
+                    <strong aria-label="Total Pieces">
+                      {pricing.pieces} pcs
+                    </strong>
+                    <strong aria-label="Total Weight">
+                      {pricing.weight.toFixed(3)} ct
+                    </strong>
+                  </>
+                )}
                 {advancedEditing && (
                   <>
                     <strong aria-label="Total Return Weight">
@@ -5202,7 +5257,7 @@ export default function Challan() {
               setFormError("");
               setChallanFieldErrors({});
               setForm({
-                number: "",
+                number: nextAutoChallanNumber,
                 date: today(),
                 party: "",
                 notes: "",
@@ -5348,6 +5403,16 @@ export default function Challan() {
           aria-label="Challan aging milestones"
         >
           {" "}
+          <button
+            type="button"
+            className={`all-challans${agingFilter === "all" ? " active" : ""}`}
+            aria-label="Show all Challans"
+            aria-pressed={agingFilter === "all"}
+            onClick={() => setAgingFilter("all")}
+          >
+            <span>All Challans</span>
+            <small>All aging levels</small>
+          </button>
           {[
             ["green", "Green", "24 hours"],
             ["yellow", "Yellow", "60 hours"],
@@ -5597,7 +5662,7 @@ export default function Challan() {
                 setFormError("");
                 setChallanFieldErrors({});
                 setForm({
-                  number: "",
+                  number: nextAutoChallanNumber,
                   date: today(),
                   party: "",
                   notes: "",

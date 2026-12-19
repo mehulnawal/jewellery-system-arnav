@@ -5,6 +5,7 @@ import {
   numberLabel,
   numberRegistryCollection,
   numberRegistryKey,
+  nextChallanNumber,
 } from "./documentNumbers.js";
 
 export const numberRegistryRef = (db, kind, value) =>
@@ -55,6 +56,33 @@ export async function prepareNumberClaim(
     if (!existing.exists()) tx.set(ref, { number: value, recordId });
     release();
   };
+}
+
+export async function prepareNextChallanNumberClaim(
+  tx,
+  db,
+  startNumber,
+  recordId,
+) {
+  let candidate = startNumber || "B3/15";
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const claim = await prepareNumberClaim(
+        tx,
+        db,
+        "challan",
+        candidate,
+        recordId,
+      );
+      return { number: candidate, claim };
+    } catch (error) {
+      if (error.field !== "number") throw error;
+      candidate = nextChallanNumber(new Set([candidate]), candidate);
+    }
+  }
+  throw new Error(
+    "Automatic Challan number changed too many times. Please try again.",
+  );
 }
 
 export async function prepareNumberRelease(tx, db, kind, value, recordId) {

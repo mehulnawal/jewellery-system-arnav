@@ -289,13 +289,13 @@ test("new Inventory snapshot changes preview status before final import", () => 
 
 test("each prepared record is independent Stage 1 with a unique real number", () => {
   const result = parse([row("C1", 1), row("C2", 2)], [stock(1), stock(2)]);
-  const used = new Set(["A1/1"]);
+  const used = new Set(["B3/14"]);
   const numbers = result.groups.map(() => {
     const next = nextBulkChallanNumber(used);
     used.add(next);
     return next;
   });
-  assert.deepEqual(numbers, ["A1/2", "A1/3"]);
+  assert.deepEqual(numbers, ["B3/15", "B3/16"]);
   const records = result.groups.map((group, index) =>
     prepareImportedStageOneRecord(
       group,

@@ -2,6 +2,7 @@ import { discoverInventory } from "./inventoryDiscovery.js";
 import { pieceValue } from "./pieces.js";
 import { normalizeSize } from "./dimensions.js";
 import { priceContext, refreshItemPrice, widthError } from "./masterPrices.js";
+import { nextChallanNumber } from "./documentNumbers.js";
 import {
   normalizeWeight,
   priceWeightedItem,
@@ -364,12 +365,7 @@ export function parseChallanImport(matrix, inventory, prices) {
 }
 
 export function nextBulkChallanNumber(used) {
-  for (let index = 0; index < 1000000; index++) {
-    const number =
-      "A" + (Math.floor(index / 100) + 1) + "/" + ((index % 100) + 1);
-    if (!used.has(number)) return number;
-  }
-  throw new Error("No Challan numbers remain in the automatic series.");
+  return nextChallanNumber(used, "B3/15");
 }
 
 export function prepareImportedStageOneRecord(group, number, user, id) {
