@@ -3869,7 +3869,7 @@ export default function Challan() {
         const current = snapshot.data();
         if (Number(current.stage) !== Number(record.stage))
           throw new Error(
-            "Challan stage changed. Reopen it before changing Angadia Service.",
+            "Challan stage changed. Reopen it before changing Courier Service.",
           );
         if (!hasStagePermission(Number(current.stage)))
           throw new Error("You do not have access to change this Challan.");
@@ -3900,7 +3900,7 @@ export default function Challan() {
     } catch (error) {
       setAngadiaErrors((old) => ({
         ...old,
-        [record.id]: "Angadia Service was not saved: " + error.message,
+        [record.id]: "Courier Service was not saved: " + error.message,
       }));
     } finally {
       angadiaPending.current.delete(record.id);
@@ -3928,7 +3928,7 @@ export default function Challan() {
     const XLSX = await import("xlsx");
     const rows = shown.map((row) => ({
       "Challan No.": row.number,
-      "Angadia Service": angadiaServiceText(row),
+      "Courier Service": angadiaServiceText(row),
       Party: row.party,
       Date: row.date,
       Type: (row.items || [])
@@ -3968,7 +3968,7 @@ export default function Challan() {
     const itemRows = shown.flatMap((row) =>
       historicalItemsFor(row).map((item) => ({
         "Challan No.": row.number,
-        "Angadia Service": angadiaServiceText(row),
+        "Courier Service": angadiaServiceText(row),
         Stage: "Stage " + row.stage,
         SKU: item.sku || "",
         Shape: shapeName(item.shape) || "",
@@ -4067,7 +4067,7 @@ export default function Challan() {
       ["Party", record.party || ""],
       ["Date", record.date || ""],
       ["Stage", "Stage " + stage + " - " + STAGES[stage]],
-      ["Angadia Service", angadiaServiceText(record)],
+      ["Courier Service", angadiaServiceText(record)],
       ["Notes", record.notes || ""],
       [
         hasWeightedPricing(items) ? "Stage 1 Net Amount" : "Original Amount",
@@ -5582,7 +5582,7 @@ export default function Challan() {
             <span>Challan / Party</span> <span>Items</span> <span>Date</span>{" "}
             <span>Total Pcs</span> {tab === "all" && <span>Stage</span>}{" "}
             <span>Aging</span> <span>Actions</span>{" "}
-            <span>Angadia Service</span>{" "}
+            <span>Courier Service</span>{" "}
           </div>{" "}
           {shown.map((row) => (
             <div

@@ -14,7 +14,7 @@ export default function AngadiaCheckbox({
           disabled={disabled || saving}
           onChange={(event) => onChange(event.target.checked)}
         />
-        <span>Angadia Service</span>
+        <span>Courier Service</span>
       </label>
       {saving && (
         <span className="challan-angadia-status" role="status">
