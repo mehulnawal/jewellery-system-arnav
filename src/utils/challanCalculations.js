@@ -322,6 +322,7 @@ export function invoiceReviewRows(items) {
   return items.map((item) => {
     const movement = verifiedSavedMovement(item);
     const pricing = stageOneFinancials(item);
+    const salePricing = stageTwoSaleFinancials({ ...item, ...movement });
     const billingMode =
       movement.soldWeight === 0
         ? "full-return"
@@ -338,6 +339,9 @@ export function invoiceReviewRows(items) {
       stage1DiscountAmount: pricing.discountAmount,
       stage1NetAmount: pricing.netAmount,
       stage1GrossAmount: pricing.grossAmount,
+      billableNetAmount: salePricing.netAmount,
+      billableGrossAmount: salePricing.grossAmount,
+      billableDiscountAmount: salePricing.discountAmount,
     };
   });
 }
@@ -383,11 +387,13 @@ export function stageTwoSaleFinancials(item) {
 }
 export function invoiceFromStageTwo(items, partialFinalAmounts = []) {
   const reviewed = invoiceReviewRows(items);
-  let originalTotal = 0n,
-    discountTotal = 0n,
+  let stage1GrossTotal = 0n,
+    stage1DiscountTotal = 0n,
+    billableGrossTotal = 0n,
+    billableDiscountTotal = 0n,
     finalTotal = 0n;
   const invoiceItems = reviewed.map((item, index) => {
-    const net = moneyCents(item.stage1NetAmount);
+    const net = moneyCents(item.billableNetAmount);
     let finalCents = item.billingMode === "full-return" ? 0n : net;
     if (item.billingMode === "partial-return") {
       finalCents = moneyCents(
@@ -397,24 +403,30 @@ export function invoiceFromStageTwo(items, partialFinalAmounts = []) {
       );
       if (finalCents > net)
         throw new Error(
-          "Final Billed Amount cannot exceed the Stage 1 Net Amount.",
+          "Final Billed Amount cannot exceed the Sold Net Amount After Discount.",
         );
     }
-    originalTotal += moneyCents(item.stage1GrossAmount);
-    discountTotal += moneyCents(item.stage1DiscountAmount);
+    stage1GrossTotal += moneyCents(item.stage1GrossAmount);
+    stage1DiscountTotal += moneyCents(item.stage1DiscountAmount);
+    billableGrossTotal += moneyCents(item.billableGrossAmount);
+    billableDiscountTotal += moneyCents(item.billableDiscountAmount);
     finalTotal += finalCents;
     return {
       ...item,
-      grossAmount: item.stage1GrossAmount,
+      grossAmount: item.billableGrossAmount,
       finalAmount: fromCents(finalCents),
     };
   });
   return {
     items: invoiceItems,
-    calculationVersion: "manual-partial-v1",
-    grossAmount: fromCents(originalTotal),
-    stage1DiscountAmount: fromCents(discountTotal),
-    stage1NetAmount: fromCents(originalTotal - discountTotal),
+    calculationVersion: "sold-quantity-v2",
+    grossAmount: fromCents(billableGrossTotal),
+    billableGrossAmount: fromCents(billableGrossTotal),
+    billableDiscountAmount: fromCents(billableDiscountTotal),
+    billableNetAmount: fromCents(billableGrossTotal - billableDiscountTotal),
+    stage1GrossAmount: fromCents(stage1GrossTotal),
+    stage1DiscountAmount: fromCents(stage1DiscountTotal),
+    stage1NetAmount: fromCents(stage1GrossTotal - stage1DiscountTotal),
     finalInvoiceAmount: fromCents(finalTotal),
   };
 }

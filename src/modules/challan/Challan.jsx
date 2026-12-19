@@ -245,6 +245,31 @@ const stageOneNet = (item) => {
     return item.netAmount;
   }
 };
+const invoiceSaleFinancials = (item) => {
+  if (item.billableGrossAmount !== undefined)
+    return {
+      grossAmount: item.billableGrossAmount,
+      netAmount: item.billableNetAmount,
+      discountAmount: item.billableDiscountAmount,
+    };
+  if (item.soldWeight !== undefined)
+    return stageTwoSaleFinancials(item);
+  return {
+    grossAmount: stageOneGross(item),
+    netAmount: stageOneNet(item),
+    discountAmount: item.stage1DiscountAmount ?? item.discountAmount,
+  };
+};
+const invoiceSaleTotal = (invoice, field, fallback) => {
+  const storedField = {
+    grossAmount: "billableGrossAmount",
+    netAmount: "billableNetAmount",
+    discountAmount: "billableDiscountAmount",
+  }[field];
+  if (invoice?.[storedField] !== undefined) return invoice[storedField];
+  if (!Array.isArray(invoice?.items) || !invoice.items.length) return fallback;
+  return sumStoredBy(invoice.items, (item) => invoiceSaleFinancials(item)[field]);
+};
 const viewPercent = (value) =>
   hasStoredNumber(value) ? `${Number(value)}%` : "--";
 const soldKeptText = (item) =>
@@ -946,7 +971,7 @@ export const FinalInvoiceModal = ({
                       <input
                         type="number"
                         min="0"
-                        max={item.stage1NetAmount}
+                        max={item.billableNetAmount}
                         step="0.01"
                         aria-label={item.sku + " Final Billed Amount"}
                         value={partialAmounts[index] ?? ""}
@@ -961,7 +986,7 @@ export const FinalInvoiceModal = ({
                         }}
                       />
                       <small className="final-invoice-amount-hint">
-                        Admin amount, up to ₹{moneyText(item.stage1NetAmount)}
+                        Admin amount, up to ₹{moneyText(item.billableNetAmount)}
                       </small>
                     </label>
                   ) : (
@@ -972,7 +997,7 @@ export const FinalInvoiceModal = ({
                     ₹
                     {item.billingMode === "full-return"
                       ? "0.00"
-                      : moneyText(item.stage1NetAmount)}
+                      : moneyText(item.billableNetAmount)}
                   </span>
                 )}
               </div>
@@ -1563,12 +1588,24 @@ export const StageThreeView = ({ invoice }) => {
                 {hasWeightedPricing(items) ? "Price / Carat" : "Original Price"}
               </th>
               <th>
-                {hasWeightedPricing(items)
-                  ? "Stage 1 Net Amount"
-                  : "Original Stage 1 Amount"}
+                {items.some(
+                  (item) =>
+                    item.billableGrossAmount !== undefined ||
+                    item.soldWeight !== undefined,
+                )
+                  ? "Sold Gross Amount"
+                  : "Original Stage 1 Gross Amount"}
               </th>
-              <th>Stage 1 Net Amount After Discount</th>
-              <th>Stage 1 Discount</th>
+              <th>
+                {items.some(
+                  (item) =>
+                    item.billableNetAmount !== undefined ||
+                    item.soldWeight !== undefined,
+                )
+                  ? "Sold Amount After Discount"
+                  : "Original Stage 1 Net Amount After Discount"}
+              </th>
+              <th>Discount %</th>
               <th>Discount Amount</th>
               <th>Final Billed Amount</th>
             </tr>
@@ -1582,10 +1619,18 @@ export const StageThreeView = ({ invoice }) => {
                 <td>{normalizeSize(item.width) || "--"}</td>
                 <td>{soldKeptText(item)}</td>
                 <td>{viewCurrency(item.amount)}</td>
-                <td>{viewCurrency(stageOneGross(item))}</td>
-                <td>{viewCurrency(stageOneNet(item))}</td>
+                <td>
+                  {viewCurrency(invoiceSaleFinancials(item).grossAmount)}
+                </td>
+                <td>
+                  {viewCurrency(invoiceSaleFinancials(item).netAmount)}
+                </td>
                 <td>{viewPercent(item.stage1DiscountPercent)}</td>
-                <td>{viewCurrency(item.stage1DiscountAmount)}</td>
+                <td>
+                  {viewCurrency(
+                    invoiceSaleFinancials(item).discountAmount,
+                  )}
+                </td>
                 <td>{viewCurrency(item.finalAmount)}</td>
               </tr>
             ))}
@@ -1636,12 +1681,24 @@ export const StageFourView = ({
                 {hasWeightedPricing(items) ? "Price / Carat" : "Original Price"}
               </th>
               <th>
-                {hasWeightedPricing(items)
-                  ? "Stage 1 Net Amount"
-                  : "Original Stage 1 Amount"}
+                {items.some(
+                  (item) =>
+                    item.billableGrossAmount !== undefined ||
+                    item.soldWeight !== undefined,
+                )
+                  ? "Sold Gross Amount"
+                  : "Original Stage 1 Gross Amount"}
               </th>
-              <th>Stage 1 Net Amount After Discount</th>
-              <th>Stage 1 Discount</th>
+              <th>
+                {items.some(
+                  (item) =>
+                    item.billableNetAmount !== undefined ||
+                    item.soldWeight !== undefined,
+                )
+                  ? "Sold Amount After Discount"
+                  : "Original Stage 1 Net Amount After Discount"}
+              </th>
+              <th>Discount %</th>
               <th>Discount Amount</th>
               <th>Final Billed Amount</th>
             </tr>
@@ -1660,12 +1717,20 @@ export const StageFourView = ({
                 <td>{viewPieces(item.soldPieces)}</td>
                 <td>{viewWeight(item.soldWeight)}</td>
                 <td>{viewCurrency(item.amount)}</td>
-                <td>{viewCurrency(stageOneGross(item))}</td>
-                <td>{viewCurrency(stageOneNet(item))}</td>
+                <td>
+                  {viewCurrency(invoiceSaleFinancials(item).grossAmount)}
+                </td>
+                <td>
+                  {viewCurrency(invoiceSaleFinancials(item).netAmount)}
+                </td>
                 <td>
                   {viewPercent(item.stage1DiscountPercent ?? item.discount)}
                 </td>
-                <td>{viewCurrency(item.stage1DiscountAmount)}</td>
+                <td>
+                  {viewCurrency(
+                    invoiceSaleFinancials(item).discountAmount,
+                  )}
+                </td>
                 <td>{viewCurrency(item.finalAmount)}</td>
               </tr>
             ))}
@@ -1696,16 +1761,34 @@ export const StageFourView = ({
               <td />
               <td>
                 <strong>
-                  {viewCurrency(sumStoredBy(items, stageOneGross))}
+                  {viewCurrency(
+                    sumStoredBy(
+                      items,
+                      (item) => invoiceSaleFinancials(item).grossAmount,
+                    ),
+                  )}
                 </strong>
               </td>
               <td>
-                <strong>{viewCurrency(sumStoredBy(items, stageOneNet))}</strong>
+                <strong>
+                  {viewCurrency(
+                    sumStoredBy(
+                      items,
+                      (item) => invoiceSaleFinancials(item).netAmount,
+                    ),
+                  )}
+                </strong>
               </td>
               <td />
               <td>
                 <strong>
-                  {viewCurrency(sumStored(items, "stage1DiscountAmount"))}
+                  {viewCurrency(
+                    sumStoredBy(
+                      items,
+                      (item) =>
+                        invoiceSaleFinancials(item).discountAmount,
+                    ),
+                  )}
                 </strong>
               </td>
             </tr>
@@ -1745,25 +1828,34 @@ const InvoiceSummary = ({ invoice }) => (
   >
     <div className="challan-financial-cell">
       <span className="challan-financial-label">
-        {invoice?.calculationVersion === "manual-partial-v1"
-          ? hasWeightedPricing(invoice?.items || [])
-            ? "Stage 1 Net Amount"
-            : "Original Stage 1 Amount"
+        {invoice?.billableGrossAmount !== undefined ||
+        invoice?.items?.some((item) => item.soldWeight !== undefined)
+          ? "Sold Gross Amount"
           : "Gross Amount"}
       </span>
       <strong className="challan-financial-value">
-        {viewCurrency(invoice?.grossAmount, "Unavailable")}
+        {viewCurrency(
+          invoiceSaleTotal(invoice, "grossAmount", invoice?.grossAmount),
+          "Unavailable",
+        )}
       </strong>
     </div>
     <div className="challan-financial-cell">
       <span className="challan-financial-label">
-        {invoice?.calculationVersion === "manual-partial-v1"
-          ? "Original Stage 1 Discount"
+        {invoice?.billableDiscountAmount !== undefined ||
+        invoice?.items?.some((item) => item.soldWeight !== undefined)
+          ? "Sold Quantity Discount"
           : "Stage 1 Discount"}
       </span>
       <strong className="challan-financial-value">
-        {hasStoredNumber(invoice?.stage1DiscountAmount)
-          ? `− ${viewCurrency(invoice.stage1DiscountAmount)}`
+        {hasStoredNumber(
+          invoiceSaleTotal(
+            invoice,
+            "discountAmount",
+            invoice?.stage1DiscountAmount,
+          ),
+        )
+          ? `− ${viewCurrency(invoiceSaleTotal(invoice, "discountAmount", invoice?.stage1DiscountAmount))}`
           : "Unavailable"}
       </strong>
     </div>
@@ -1782,25 +1874,34 @@ const CompletedFinancialSummary = ({ invoice, settlement }) => (
   >
     <div className="challan-financial-cell">
       <span className="challan-financial-label">
-        {invoice?.calculationVersion === "manual-partial-v1"
-          ? hasWeightedPricing(invoice?.items || [])
-            ? "Stage 1 Net Amount"
-            : "Original Stage 1 Amount"
+        {invoice?.billableGrossAmount !== undefined ||
+        invoice?.items?.some((item) => item.soldWeight !== undefined)
+          ? "Sold Gross Amount"
           : "Gross Amount"}
       </span>
       <strong className="challan-financial-value">
-        {viewCurrency(invoice?.grossAmount, "Unavailable")}
+        {viewCurrency(
+          invoiceSaleTotal(invoice, "grossAmount", invoice?.grossAmount),
+          "Unavailable",
+        )}
       </strong>
     </div>
     <div className="challan-financial-cell">
       <span className="challan-financial-label">
-        {invoice?.calculationVersion === "manual-partial-v1"
-          ? "Original Stage 1 Discount"
+        {invoice?.billableDiscountAmount !== undefined ||
+        invoice?.items?.some((item) => item.soldWeight !== undefined)
+          ? "Sold Quantity Discount"
           : "Stage 1 Discount"}
       </span>
       <strong className="challan-financial-value">
-        {hasStoredNumber(invoice?.stage1DiscountAmount)
-          ? `− ${viewCurrency(invoice.stage1DiscountAmount)}`
+        {hasStoredNumber(
+          invoiceSaleTotal(
+            invoice,
+            "discountAmount",
+            invoice?.stage1DiscountAmount,
+          ),
+        )
+          ? `− ${viewCurrency(invoiceSaleTotal(invoice, "discountAmount", invoice?.stage1DiscountAmount))}`
           : "Unavailable"}
       </strong>
     </div>
@@ -3980,21 +4081,34 @@ export default function Challan() {
         exportMoney(record.netAmount),
       ],
     ];
-    if (stage >= 3 && invoice)
+    if (stage >= 3 && invoice) {
+      const hasSoldQuantityTotals = invoice.billableGrossAmount !== undefined;
       details.push(
         [
-          invoice.calculationVersion === "manual-partial-v1"
-            ? hasWeightedPricing(items)
-              ? "Stage 1 Net Amount"
-              : "Original Stage 1 Amount"
-            : "Gross Amount",
-          exportMoney(invoice.grossAmount),
+          hasSoldQuantityTotals
+            ? "Sold Gross Amount"
+            : invoice.calculationVersion === "manual-partial-v1"
+              ? hasWeightedPricing(items)
+                ? "Stage 1 Net Amount"
+                : "Original Stage 1 Amount"
+              : "Gross Amount",
+          exportMoney(
+            invoiceSaleTotal(invoice, "grossAmount", invoice.grossAmount),
+          ),
         ],
         [
-          invoice.calculationVersion === "manual-partial-v1"
-            ? "Original Stage 1 Discount"
-            : "Final Invoice Stage 1 Discount",
-          exportMoney(invoice.stage1DiscountAmount),
+          hasSoldQuantityTotals
+            ? "Sold Quantity Discount"
+            : invoice.calculationVersion === "manual-partial-v1"
+              ? "Original Stage 1 Discount"
+              : "Final Invoice Stage 1 Discount",
+          exportMoney(
+            invoiceSaleTotal(
+              invoice,
+              "discountAmount",
+              invoice.stage1DiscountAmount,
+            ),
+          ),
         ],
         ["Final Invoice Amount", exportMoney(invoice.finalInvoiceAmount)],
         [
@@ -4006,6 +4120,7 @@ export default function Challan() {
             : "",
         ],
       );
+    }
     if (stage === 4 && settlement)
       details.push(
         ["Amount Paid", exportMoney(settlement.amountPaid)],
@@ -4054,8 +4169,16 @@ export default function Challan() {
           }),
       "Stage 1 Discount %": item.stage1DiscountPercent ?? item.discount ?? "",
       "Billable Gross":
-        stage >= 3 && invoice?.calculationVersion !== "manual-partial-v1"
-          ? exportMoney(item.grossAmount)
+        stage >= 3
+          ? exportMoney(invoiceSaleFinancials(item).grossAmount)
+          : "",
+      "Billable Net After Discount":
+        stage >= 3
+          ? exportMoney(invoiceSaleFinancials(item).netAmount)
+          : "",
+      "Billable Discount Amount":
+        stage >= 3
+          ? exportMoney(invoiceSaleFinancials(item).discountAmount)
           : "",
       "Stage 1 Discount Amount": exportMoney(
         item.stage1DiscountAmount ?? item.discountAmount,

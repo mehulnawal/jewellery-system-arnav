@@ -162,6 +162,28 @@ test("invoice uses locked net for full sale, zero for full return, and Admin amo
   );
   assert.equal(mixed.finalInvoiceAmount, 2140.5);
 });
+
+test("Stage 3 and Stage 4 bill weighted goods from sold weight after returns", () => {
+  const weighted = {
+    ...invoiceRow(5400, 8, 55, 3.858, 15, 1.058),
+    ...priceWeightedItem(3.858, 5400, 8),
+    pricingVersion: "weight-rate-v1",
+  };
+  const reviewed = invoiceReviewRows([weighted])[0];
+  assert.equal(reviewed.billableGrossAmount, 15120);
+  assert.equal(reviewed.billableDiscountAmount, 1209.6);
+  assert.equal(reviewed.billableNetAmount, 13910.4);
+
+  const invoice = invoiceFromStageTwo([weighted], ["13910.40"]);
+  assert.equal(invoice.grossAmount, 15120);
+  assert.equal(invoice.billableDiscountAmount, 1209.6);
+  assert.equal(invoice.finalInvoiceAmount, 13910.4);
+  assert.equal(invoice.items[0].finalAmount, 13910.4);
+  assert.throws(
+    () => invoiceFromStageTwo([weighted], ["13910.41"]),
+    /Sold Net Amount After Discount/,
+  );
+});
 test("Stage 1 totals count only selected rows", () => {
   const rows = [
     { sku: "A", pieces: "10", weight: "5.125", amount: "1000", discount: "6" },
