@@ -2,6 +2,7 @@ import { addDoc, updateDoc } from "../../firebase/businessWrites.js";
 import { useEffect, useMemo, useState } from "react";
 import {
   collection,
+  deleteField,
   doc,
   onSnapshot,
   serverTimestamp,
@@ -116,8 +117,12 @@ function OrderActions({ record, onView, onEdit, onComplete }) {
     setError("");
     try {
       await onComplete(record);
-    } catch {
-      setError("Order could not be marked complete. Please try again.");
+    } catch (reason) {
+      setError(
+        reason?.code === "permission-denied"
+          ? "Firebase denied this update. Deploy the updated Firestore Rules to enable completion."
+          : "Order could not be marked complete. Check the connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -304,6 +309,16 @@ export default function OrderList() {
       updatedBy: actor,
     });
     toast("Order marked complete.");
+  };
+  const markOrderIncomplete = async (record) => {
+    await updateDoc(doc(db, "orderList", record.id), {
+      completed: deleteField(),
+      completedAt: deleteField(),
+      updatedAt: serverTimestamp(),
+      updatedBy: actor,
+    });
+    setModal(null);
+    toast("Order marked incomplete.");
   };
   const open = (type, record = null) => setModal({ type, record });
   const actionProps = {
@@ -500,6 +515,7 @@ export default function OrderList() {
           record={modal.record}
           onClose={() => setModal(null)}
           onSave={save}
+          onMarkIncomplete={markOrderIncomplete}
         />
       )}
       {modal?.type === "view" && (

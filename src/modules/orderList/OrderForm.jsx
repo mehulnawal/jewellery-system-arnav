@@ -86,7 +86,7 @@ export function OrderModal({
   );
 }
 
-export default function OrderForm({ record, onClose, onSave }) {
+export default function OrderForm({ record, onClose, onSave, onMarkIncomplete }) {
   const [form, setForm] = useState(() => ({
     orderDate: record?.orderDate || localOrderDate(),
     clientName: record?.clientName || "",
@@ -169,6 +169,19 @@ export default function OrderForm({ record, onClose, onSave }) {
           : "Order could not be saved. Please try again.",
       );
     } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+  const markIncomplete = async () => {
+    if (!record?.completed || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setSaveError("");
+    try {
+      await onMarkIncomplete(record);
+    } catch {
+      setSaveError("Order could not be marked incomplete. Please try again.");
       busyRef.current = false;
       setBusy(false);
     }
@@ -367,6 +380,16 @@ export default function OrderForm({ record, onClose, onSave }) {
           >
             Cancel
           </button>
+          {record?.completed && (
+            <button
+              type="button"
+              className="order-button order-secondary order-uncomplete"
+              disabled={busy}
+              onClick={markIncomplete}
+            >
+              {busy ? "Saving..." : "Mark Incomplete"}
+            </button>
+          )}
           <button
             type="submit"
             className="order-button order-primary"

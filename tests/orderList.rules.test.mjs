@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   getDoc,
   serverTimestamp,
 } from "firebase/firestore";
@@ -64,6 +65,14 @@ test("all active baseline roles have CRUD without optional permissions and prese
       updateDoc(ref, {
         completed: true,
         completedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: { uid: role, name: role, role },
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(ref, {
+        completed: deleteField(),
+        completedAt: deleteField(),
         updatedAt: serverTimestamp(),
         updatedBy: { uid: role, name: role, role },
       }),

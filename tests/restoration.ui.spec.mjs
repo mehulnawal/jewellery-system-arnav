@@ -130,6 +130,19 @@ for (const role of ["baseline", "role-admin", "admin"])
     expect((await db.collection("orderList").get()).size).toBe(1);
     expect((await db.collection("orderList").get()).docs[0].data().completed)
       .toBe(true);
+    await page
+      .getByRole("button", { name: "Edit order for Client Beta" })
+      .first()
+      .click();
+    modal = page.getByRole("dialog", { name: "Edit Order" });
+    await modal.getByRole("button", { name: "Mark Incomplete" }).click();
+    await expect(modal).not.toBeVisible();
+    const reopened = (await db.collection("orderList").get()).docs[0].data();
+    expect(reopened.completed).toBeUndefined();
+    expect(reopened.completedAt).toBeUndefined();
+    await expect(
+      page.getByRole("button", { name: "Mark order for Client Beta complete" }),
+    ).toBeVisible();
     for (const name of ["challans", "inventory", "purchases"])
       expect((await db.collection(name).get()).size).toBe(0);
   });
