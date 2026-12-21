@@ -110,6 +110,17 @@ const Icon = ({ name }) => (
 
 const operations = [
   {
+    label: "Challan",
+    to: "/dashboard/challan",
+    icon: "challan",
+    permission: [
+      "challan-stage-1",
+      "challan-stage-2",
+      "challan-stage-3",
+      "challan-stage-4",
+    ],
+  },
+  {
     label: "Inventory",
     to: "/dashboard/inventory",
     icon: "inventory",
@@ -121,17 +132,6 @@ const operations = [
     to: "/dashboard/purchase",
     icon: "purchase",
     permission: "purchase",
-  },
-  {
-    label: "Challan",
-    to: "/dashboard/challan",
-    icon: "challan",
-    permission: [
-      "challan-stage-1",
-      "challan-stage-2",
-      "challan-stage-3",
-      "challan-stage-4",
-    ],
   },
   { label: "Order List", to: "/dashboard/order-list", icon: "orders" },
 ];

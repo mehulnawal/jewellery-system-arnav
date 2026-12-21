@@ -121,25 +121,15 @@ for (const role of ["baseline", "role-admin", "admin"])
     expect(before.createdBy.uid).toBe(role);
     expect(before.updatedBy.uid).toBe(role);
     await page
-      .getByRole("button", { name: "Delete order for Client Beta" })
+      .getByRole("button", { name: "Mark order for Client Beta complete" })
       .first()
-      .click();
-    await page
-      .getByRole("dialog", { name: "Delete Order?" })
-      .getByRole("button", { name: "Cancel" })
-      .click();
-    expect((await db.collection("orderList").get()).size).toBe(1);
-    await page
-      .getByRole("button", { name: "Delete order for Client Beta" })
-      .first()
-      .click();
-    await page
-      .getByRole("dialog", { name: "Delete Order?" })
-      .getByRole("button", { name: "Delete Order", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "No orders added yet." }),
+      page.getByRole("status", { name: "Completed" }).first(),
     ).toBeVisible();
+    expect((await db.collection("orderList").get()).size).toBe(1);
+    expect((await db.collection("orderList").get()).docs[0].data().completed)
+      .toBe(true);
     for (const name of ["challans", "inventory", "purchases"])
       expect((await db.collection(name).get()).size).toBe(0);
   });
@@ -150,7 +140,7 @@ test("unauthenticated Order List route redirects to login", async ({
   await expect(page).toHaveURL(/login/);
 });
 
-test("Order List pagination, filters, sort, and responsive cards retain full details", async ({
+test("Order List pagination, filters, sort, and desktop cards retain full details", async ({
   page,
 }) => {
   const batch = db.batch();
@@ -168,21 +158,21 @@ test("Order List pagination, filters, sort, and responsive cards retain full det
     });
   await batch.commit();
   await login(page, "baseline", "/dashboard/order-list");
-  await expect(page.locator(".order-table tbody tr")).toHaveCount(25);
+  await expect(page.locator(".order-cards .order-card")).toHaveCount(25);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(page.locator(".order-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".order-cards .order-card")).toHaveCount(1);
   await page.getByLabel("Search", { exact: true }).fill("Special");
-  await expect(page.locator(".order-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".order-cards .order-card")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear Filters" }).click();
   await page.getByLabel("Client", { exact: true }).selectOption("Special");
   await page.getByLabel("Staff", { exact: true }).selectOption("Sana");
   await page.getByLabel("From Date").fill("2026-10-25");
   await page.getByLabel("To Date").fill("2026-10-25");
-  await expect(page.locator(".order-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".order-cards .order-card")).toHaveCount(1);
   await page.getByRole("button", { name: "Clear Filters" }).click();
   for (const sort of ["oldest", "added", "updated", "newest"]) {
     await page.getByLabel("Sort", { exact: true }).selectOption(sort);
-    await expect(page.locator(".order-table tbody tr")).toHaveCount(25);
+    await expect(page.locator(".order-cards .order-card")).toHaveCount(25);
   }
   for (const theme of ["light", "dark"])
     for (const width of [1440, 1024, 768, 480, 375]) {
@@ -196,8 +186,7 @@ test("Order List pagination, filters, sort, and responsive cards retain full det
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      if (width <= 1024)
-        await expect(page.locator(".order-cards")).toBeVisible();
+      await expect(page.locator(".order-cards")).toBeVisible();
       if (width === 375 || width === 1440)
         await page.screenshot({
           path: `test-results/order-list-page-${theme}-${width}.png`,

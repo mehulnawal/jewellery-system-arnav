@@ -60,6 +60,14 @@ test("all active baseline roles have CRUD without optional permissions and prese
         updatedBy: { uid: role, name: role, role },
       }),
     );
+    await assertSucceeds(
+      updateDoc(ref, {
+        completed: true,
+        completedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: { uid: role, name: role, role },
+      }),
+    );
     await assertFails(
       updateDoc(ref, {
         createdBy: { uid: role, name: "forged", role },
@@ -103,6 +111,14 @@ test("unauthenticated/inactive/malformed/empty entries denied; image-only accept
         publicId: "x",
         filename: "x.png",
       },
+    }),
+  );
+  await assertFails(
+    updateDoc(ref, {
+      completed: "yes",
+      completedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      updatedBy: { uid: "employee", name: "employee", role: "employee" },
     }),
   );
 });

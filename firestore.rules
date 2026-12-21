@@ -563,7 +563,7 @@ service cloud.firestore {
     }
     function validOrderListRecord(data) {
       return data.keys().hasAll(['orderDate', 'clientName', 'staffName', 'description', 'image', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy'])
-        && data.keys().hasOnly(['orderDate', 'clientName', 'staffName', 'description', 'image', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'businessGeneration'])
+        && data.keys().hasOnly(['orderDate', 'clientName', 'staffName', 'description', 'image', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'businessGeneration', 'completed', 'completedAt'])
         && data.orderDate is string
         && data.orderDate.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
         && data.clientName is string && !data.clientName.matches('^[[:space:]]*$')
@@ -572,7 +572,9 @@ service cloud.firestore {
         && validOrderListImage(data.image)
         && (!data.description.matches('^[[:space:]]*$') || data.image != null)
         && data.createdAt is timestamp
-        && data.updatedAt == request.time;
+        && data.updatedAt == request.time
+        && (!data.keys().hasAny(['completed']) || data.completed is bool)
+        && (!data.keys().hasAny(['completedAt']) || data.completedAt is timestamp);
     }
     match /orderList/{entry} {
       allow read: if activeEmployee() && profile().role in ['employee', 'staff', 'admin', 'superadmin'];

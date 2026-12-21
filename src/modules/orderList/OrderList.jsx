@@ -1,5 +1,5 @@
-import { addDoc, updateDoc, deleteDoc } from "../../firebase/businessWrites.js";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { addDoc, updateDoc } from "../../firebase/businessWrites.js";
+import { useEffect, useMemo, useState } from "react";
 import {
   collection,
   doc,
@@ -107,74 +107,21 @@ function ViewOrder({ record, onClose, onEdit }) {
   );
 }
 
-function DeleteOrder({ record, onClose, onDelete }) {
+function OrderActions({ record, onView, onEdit, onComplete }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const busyRef = useRef(false);
-  const confirm = async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
+  const complete = async () => {
+    if (busy || record.completed) return;
     setBusy(true);
+    setError("");
     try {
-      await onDelete(record);
+      await onComplete(record);
     } catch {
-      setError("Order could not be deleted. Please try again.");
+      setError("Order could not be marked complete. Please try again.");
+    } finally {
       setBusy(false);
-      busyRef.current = false;
     }
   };
-  return (
-    <OrderModal
-      title="Delete Order?"
-      onClose={busy ? () => {} : onClose}
-      busy={busy}
-      className="order-delete-dialog"
-    >
-      <div className="order-dialog-body">
-        <dl className="order-view-summary">
-          <div>
-            <dt>Client</dt>
-            <dd>{record.clientName}</dd>
-          </div>
-          <div>
-            <dt>Date</dt>
-            <dd>{formatOrderDate(record.orderDate)}</dd>
-          </div>
-          <div>
-            <dt>Staff</dt>
-            <dd>{record.staffName}</dd>
-          </div>
-        </dl>
-        <p>This will permanently remove this Order List entry.</p>
-        {error && (
-          <p className="order-feedback order-feedback-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-      <footer className="order-dialog-footer">
-        <button
-          type="button"
-          className="order-button order-secondary"
-          disabled={busy}
-          onClick={onClose}
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="order-button order-danger"
-          disabled={busy}
-          onClick={confirm}
-        >
-          {busy ? "Deleting..." : "Delete Order"}
-        </button>
-      </footer>
-    </OrderModal>
-  );
-}
-
-function OrderActions({ record, onView, onEdit, onDelete }) {
   return (
     <div className="order-actions">
       <button
@@ -191,14 +138,26 @@ function OrderActions({ record, onView, onEdit, onDelete }) {
       >
         Edit
       </button>
-      <button
-        type="button"
-        className="order-delete-action"
-        onClick={() => onDelete(record)}
-        aria-label={"Delete order for " + record.clientName}
-      >
-        Delete
-      </button>
+      {record.completed ? (
+        <span className="order-completed-badge" role="status">
+          Completed
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="order-complete-action"
+          disabled={busy}
+          onClick={complete}
+          aria-label={"Mark order for " + record.clientName + " complete"}
+        >
+          {busy ? "Saving..." : "OK / Complete"}
+        </button>
+      )}
+      {error && (
+        <span className="order-feedback-error" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -337,16 +296,20 @@ export default function OrderList() {
     }
     setModal(null);
   };
-  const remove = async (record) => {
-    await deleteDoc(doc(db, "orderList", record.id));
-    setModal(null);
-    toast("Order deleted.");
+  const completeOrder = async (record) => {
+    await updateDoc(doc(db, "orderList", record.id), {
+      completed: true,
+      completedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      updatedBy: actor,
+    });
+    toast("Order marked complete.");
   };
   const open = (type, record = null) => setModal({ type, record });
   const actionProps = {
     onView: (row) => open("view", row),
     onEdit: (row) => open("edit", row),
-    onDelete: (row) => open("delete", row),
+    onComplete: completeOrder,
   };
   return (
     <section className="order-page">
@@ -476,50 +439,6 @@ export default function OrderList() {
         </div>
       ) : (
         <>
-          <div className="order-table-wrap">
-            <table className="order-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Client</th>
-                  <th>Staff</th>
-                  <th>Order Details</th>
-                  <th>Image</th>
-                  <th>Updated</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((row) => (
-                  <tr key={row.id}>
-                    <td>{formatOrderDate(row.orderDate)}</td>
-                    <td className="order-name" title={row.clientName}>
-                      {row.clientName}
-                    </td>
-                    <td className="order-name" title={row.staffName}>
-                      {row.staffName}
-                    </td>
-                    <td>
-                      <div className="order-preview">
-                        {row.description?.trim()
-                          ? row.description
-                          : "Image order"}
-                      </div>
-                    </td>
-                    <td>
-                      <OrderImage record={row} onView={actionProps.onView} />
-                    </td>
-                    <td>
-                      <OrderUpdated value={row.updatedAt} />
-                    </td>
-                    <td>
-                      <OrderActions record={row} {...actionProps} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
           <div className="order-cards">
             {visible.map((row) => (
               <article className="order-card" key={row.id}>
@@ -588,13 +507,6 @@ export default function OrderList() {
           record={modal.record}
           onClose={() => setModal(null)}
           onEdit={() => open("edit", modal.record)}
-        />
-      )}
-      {modal?.type === "delete" && (
-        <DeleteOrder
-          record={modal.record}
-          onClose={() => setModal(null)}
-          onDelete={remove}
         />
       )}
     </section>

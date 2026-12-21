@@ -18,6 +18,23 @@ const destinations = [
   ["Master Price List", "master-prices"], ["Settings", "admin-settings"],
 ];
 
+test("Challan is first in Operations navigation", async ({ page }) => {
+  const names = await page
+    .getByLabel("Main sidebar")
+    .locator("nav a")
+    .evaluateAll((links) => links.map((link) => link.textContent.trim()));
+  const operations = names.filter((name) =>
+    ["Challan", "Inventory", "Check Inventory", "Purchase", "Order List"].includes(name),
+  );
+  expect(operations).toEqual([
+    "Challan",
+    "Inventory",
+    "Check Inventory",
+    "Purchase",
+    "Order List",
+  ]);
+});
+
 test("all destinations need only one click in both expanded and compact navigation", async ({ page }) => {
   const side = page.getByLabel("Main sidebar");
   await expect(side).toHaveCSS("width", "252px");
