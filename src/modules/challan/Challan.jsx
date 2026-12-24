@@ -2432,6 +2432,8 @@ export default function Challan() {
     [tab, setTab] = useState("all"),
     [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState(""),
+    [dateFrom, setDateFrom] = useState(""),
+    [dateTo, setDateTo] = useState(""),
     [partyFilter, setPartyFilter] = useState(""),
     [agingFilter, setAgingFilter] = useState("all"),
     [dashboardAge, setDashboardAge] = useState(""),
@@ -2704,6 +2706,8 @@ export default function Challan() {
           return (
             (tab === "all" || item.stage === Number(tab)) &&
             (!dateFilter || item.date === dateFilter) &&
+            (!dateFrom || item.date >= dateFrom) &&
+            (!dateTo || item.date <= dateTo) &&
             (!partyFilter || item.party === partyFilter) &&
             matchAge &&
             matchDashboardAge &&
@@ -2731,6 +2735,8 @@ export default function Challan() {
       search,
       tab,
       dateFilter,
+      dateFrom,
+      dateTo,
       partyFilter,
       agingFilter,
       dashboardAge,
@@ -5120,6 +5126,7 @@ export default function Challan() {
                   ).map((key) => (
                     <input
                       key={key}
+                      className={key === "weight" ? "no-number-spinner" : undefined}
                       type={
                         key === "weight" || key === "pieces" ? "number" : "text"
                       }
@@ -5197,6 +5204,7 @@ export default function Challan() {
                     </>
                   )}
                   <input
+                    className="no-number-spinner"
                     type="number"
                     min="0"
                     step="0.01"
@@ -5463,11 +5471,39 @@ export default function Challan() {
         {" "}
         <label>
           {" "}
-          Date{" "}
+          Single Date{" "}
           <input
             type="date"
             value={dateFilter}
-            onChange={(event) => setDateFilter(event.target.value)}
+            onChange={(event) => {
+              setDateFilter(event.target.value);
+              setDateFrom("");
+              setDateTo("");
+            }}
+          />{" "}
+        </label>{" "}
+        <label>
+          {" "}
+          From{" "}
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(event) => {
+              setDateFilter("");
+              setDateFrom(event.target.value);
+            }}
+          />{" "}
+        </label>{" "}
+        <label>
+          {" "}
+          To{" "}
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(event) => {
+              setDateFilter("");
+              setDateTo(event.target.value);
+            }}
           />{" "}
         </label>{" "}
         <label>
@@ -5504,6 +5540,8 @@ export default function Challan() {
               setPaymentFilter("all");
               setSearch("");
               setDateFilter("");
+              setDateFrom("");
+              setDateTo("");
               setPartyFilter("");
               setAgingFilter("all");
               setSortMode("newest");

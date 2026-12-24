@@ -121,12 +121,6 @@ const operations = [
     ],
   },
   {
-    label: "Party Challan History",
-    to: "/dashboard/party-challan-history",
-    icon: "party-history",
-    permission: "party-challan-history",
-  },
-  {
     label: "Inventory",
     to: "/dashboard/inventory",
     icon: "inventory",
@@ -148,6 +142,13 @@ const reportLinks = [
     label: "Vendor Purchase History",
     to: "/dashboard/vendor-purchase-history",
     icon: "history",
+    adminOnly: true,
+  },
+  {
+    label: "Party Challan History",
+    to: "/dashboard/party-challan-history",
+    icon: "party-history",
+    permission: "party-challan-history",
   },
 ];
 const adminLinks = [
@@ -173,12 +174,26 @@ export default function DashboardLayout() {
   const focusHint = useRef(null);
   const navigation = useRef(null);
   const isAdmin = isAdminAccount(user);
+  const visibleOperations = operations.filter(
+    (item) =>
+      !item.permission ||
+      isAdmin ||
+      (Array.isArray(item.permission)
+        ? item.permission.some(hasPermission)
+        : hasPermission(item.permission)),
+  );
+  const visibleReports = reportLinks.filter(
+    (item) =>
+      item.adminOnly
+        ? isAdmin
+        : !item.permission || isAdmin || hasPermission(item.permission),
+  );
   const sections = [
-    { name: "Operations", items: operations.filter((item) =>
-      !item.permission || isAdmin || (Array.isArray(item.permission)
-        ? item.permission.some(hasPermission) : hasPermission(item.permission))) },
+    { name: "Operations", items: visibleOperations },
+    ...(isAdmin || visibleReports.length
+      ? [{ name: "Reports", items: visibleReports }]
+      : []),
     ...(isAdmin ? [
-      { name: "Reports", items: reportLinks },
       { name: "Admin", items: adminLinks },
     ] : []),
   ].filter((group) => group.items.length);

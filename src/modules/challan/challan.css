@@ -257,6 +257,15 @@
   padding: 0 11px;
   width: 100%;
 }
+.challan-item input.no-number-spinner {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.challan-item input.no-number-spinner::-webkit-inner-spin-button,
+.challan-item input.no-number-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 .challan-fields input:disabled {
   background: #f8fafc;
   color: #94a3b8;

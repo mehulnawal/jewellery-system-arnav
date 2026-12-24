@@ -19,6 +19,33 @@ const stageLabel = (stage) =>
     3: "Stage 3: Final Invoice / Payment Pending",
     4: "Stage 4: Completed",
   })[Number(stage)] || "Stage unavailable";
+const escapeHtml = (value) =>
+  String(value ?? "--").replace(/[&<>"']/g, (character) =>
+    ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;",
+    })[character],
+  );
+const partyChallanPrintHtml = (party, challans, clock) => {
+  const rows = challans
+    .map((challan) => {
+      const stage = Number(challan.stage || 1);
+      const active = stage < 4;
+      const items = challan.items || [];
+      const itemNames = items.map((item) => item.sku || "--").join(", ");
+      const weight = items.reduce(
+        (total, item) => total + (Number(item.weight) || 0),
+        0,
+      );
+      const age = active ? challanAging(challan, clock) : null;
+      return `<tr><td>${escapeHtml(challan.number)}</td><td>${escapeHtml(formatDate(challan.date))}</td><td>${escapeHtml(itemNames || items.length)}</td><td>${escapeHtml(formatWeight(weight))}</td><td>${active ? "Active" : "Completed"}</td><td>${escapeHtml(stageLabel(stage))}</td><td>${active ? `${escapeHtml(age.status)} · ${escapeHtml(age.elapsedLabel)}` : "--"}</td></tr>`;
+    })
+    .join("");
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(party)} Challan History</title><style>*{box-sizing:border-box}body{color:#172033;font:12px Arial,sans-serif;margin:20px}h1{font-size:20px;margin:0 0 5px}p{color:#475569;margin:0 0 16px}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #94a3b8;padding:7px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2f7;font-size:10px;text-transform:uppercase}tr{break-inside:avoid;page-break-inside:avoid}@page{size:A4 landscape;margin:10mm}@media print{body{margin:0}}</style></head><body><h1>Party Challan History</h1><p><strong>Party:</strong> ${escapeHtml(party)} · ${challans.length} Challans</p><table><thead><tr><th>Challan No.</th><th>Date</th><th>Items</th><th>Total Weight</th><th>Status</th><th>Stage</th><th>Aging</th></tr></thead><tbody>${rows || '<tr><td colspan="7">No Challans found for this party.</td></tr>'}</tbody></table></body></html>`;
+};
 const todayKey = () => new Date().toLocaleDateString("en-CA");
 const daysAgo = (days) => {
   const date = new Date();
@@ -141,7 +168,6 @@ export default function PartyChallanHistory() {
       return String(right.date || "").localeCompare(String(left.date || ""));
     });
   const visibleChallans = sortRows(sourceChallans.filter(matchesFilters));
-  const visibleActive = sortRows(activeSource.filter(matchesFilters));
   const summary = useMemo(
     () => [
       { label: "Total Challans", value: sourceChallans.length },
@@ -163,6 +189,19 @@ export default function PartyChallanHistory() {
     Object.entries(filters).some(
       ([key, value]) => key !== "sort" && value !== defaultFilters[key],
     ) || filters.sort !== "newest";
+  const printAllChallans = () => {
+    const popup = window.open("", "_blank", "width=1200,height=800");
+    if (!popup) {
+      toast("Please allow pop-ups to print this party's Challan list.", "error");
+      return;
+    }
+    popup.document.write(
+      partyChallanPrintHtml(selectedParty, sortRows(sourceChallans), clock),
+    );
+    popup.document.close();
+    popup.focus();
+    window.setTimeout(() => popup.print(), 250);
+  };
 
   return (
     <section className="history-page">
@@ -194,9 +233,16 @@ export default function PartyChallanHistory() {
               <small>PARTY</small>
               <h3>{selectedParty}</h3>
             </div>
-            <button type="button" onClick={() => setSelectedParty("")}>
-              Change party
-            </button>
+            <div className="history-selected-actions">
+              <button
+                type="button"
+                className="history-print-button"
+                disabled={loadedParty !== selectedParty || !sourceChallans.length}
+                onClick={printAllChallans}
+              >
+                Print list
+              </button>
+            </div>
           </header>
           <HistorySummary cards={summary} />
           {loadedParty !== selectedParty ? (
@@ -212,17 +258,7 @@ export default function PartyChallanHistory() {
                 showReset={filtersActive}
               />
               <HistoryTable
-                title="Current / Active Challans"
-                subtitle="Stages 1 to 3"
-                rows={visibleActive}
-                clock={clock}
-                onDetails={setSelectedChallan}
-                active
-                filtered={filtersActive}
-                onReset={() => setFilters(defaultFilters)}
-              />
-              <HistoryTable
-                title="Challan History"
+                title="All Challans"
                 subtitle={`${visibleChallans.length} of ${sourceChallans.length} Challans`}
                 rows={visibleChallans}
                 clock={clock}
@@ -317,7 +353,6 @@ function HistoryTable({
   rows,
   clock,
   onDetails,
-  active = false,
   filtered,
   onReset,
 }) {
@@ -336,13 +371,15 @@ function HistoryTable({
                 <th>Date</th>
                 <th>Items</th>
                 <th>Total Weight</th>
+                <th>Status</th>
                 <th>Stage</th>
-                {active && <th>Aging</th>}
+                <th>Aging</th>
                 <th>Details</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((challan) => {
+                const active = Number(challan.stage) < 4;
                 const age = active ? challanAging(challan, clock) : null;
                 const weight = (challan.items || []).reduce(
                   (total, item) => total + (Number(item.weight) || 0),
@@ -357,17 +394,26 @@ function HistoryTable({
                     <td>{challan.items?.length || 0}</td>
                     <td>{formatWeight(weight)}</td>
                     <td>
+                      <span
+                        className={`history-record-status ${active ? "active" : "completed"}`}
+                      >
+                        {active ? "Active" : "Completed"}
+                      </span>
+                    </td>
+                    <td>
                       <span className={`history-stage stage-${challan.stage}`}>
                         {stageLabel(challan.stage)}
                       </span>
                     </td>
-                    {active && (
-                      <td>
+                    <td>
+                      {active ? (
                         <span className={`history-aging ${age.status}`}>
                           {age.status} · {age.elapsedLabel}
                         </span>
-                      </td>
-                    )}
+                      ) : (
+                        "--"
+                      )}
+                    </td>
                     <td>
                       <button type="button" onClick={() => onDetails(challan)}>
                         Details
@@ -384,9 +430,7 @@ function HistoryTable({
           <strong>
             {filtered
               ? "No Challans match the selected filters."
-              : active
-                ? "No active Challans found for this party."
-                : "No Challans found for this party."}
+              : "No Challans found for this party."}
           </strong>
           {filtered && (
             <button type="button" onClick={onReset}>
