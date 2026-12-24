@@ -4,7 +4,12 @@ import { db } from "../../firebase/config";
 import { challanAging } from "../../utils/challanAging";
 import { useToast } from "../../ui/ToastContext";
 import { ChallanHistoryDetails } from "./HistoryDetails";
-import { formatDate, HistoryDirectory, HistorySummary } from "./historyShared";
+import {
+  formatDate,
+  formatWeight,
+  HistoryDirectory,
+  HistorySummary,
+} from "./historyShared";
 import "./history.css";
 
 const stageLabel = (stage) =>
@@ -330,7 +335,7 @@ function HistoryTable({
                 <th>Challan No.</th>
                 <th>Date</th>
                 <th>Items</th>
-                <th>Total Pieces</th>
+                <th>Total Weight</th>
                 <th>Stage</th>
                 {active && <th>Aging</th>}
                 <th>Details</th>
@@ -339,8 +344,8 @@ function HistoryTable({
             <tbody>
               {rows.map((challan) => {
                 const age = active ? challanAging(challan, clock) : null;
-                const pieces = (challan.items || []).reduce(
-                  (total, item) => total + Number(item.pieces || 0),
+                const weight = (challan.items || []).reduce(
+                  (total, item) => total + (Number(item.weight) || 0),
                   0,
                 );
                 return (
@@ -350,7 +355,7 @@ function HistoryTable({
                     </td>
                     <td>{formatDate(challan.date)}</td>
                     <td>{challan.items?.length || 0}</td>
-                    <td>{pieces}</td>
+                    <td>{formatWeight(weight)}</td>
                     <td>
                       <span className={`history-stage stage-${challan.stage}`}>
                         {stageLabel(challan.stage)}

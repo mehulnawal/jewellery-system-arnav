@@ -19,6 +19,7 @@ service cloud.firestore {
     function challanStageOneEmployee() { return activeOrGraceEmployee() && profile().permissions.hasAny(['challan-stage-1']); }
     function challanEmployee() { return activeOrGraceEmployee() && profile().permissions.hasAny(['challan-stage-1', 'challan-stage-2', 'challan-stage-3', 'challan-stage-4']); }
     function purchaseEmployee() { return activeOrGraceEmployee() && profile().permissions.hasAny(['purchase']); }
+    function partyChallanHistoryEmployee() { return activeOrGraceEmployee() && profile().permissions.hasAny(['party-challan-history']); }
     function numberingReady() {
       let marker = /databases/$(database)/documents/numberingMigrations/manual-v1;
       return exists(marker) && get(marker).data.ready == true;
@@ -523,7 +524,7 @@ service cloud.firestore {
           : (challanEditAllowed() || challanStageTransition());
     }
     match /challans/{entry} {
-      allow read: if admin() || challanEmployee() || purchaseEmployee() || (activeOrGraceEmployee() && profile().role == 'admin' && resource.data.stage == 4);
+      allow read: if admin() || challanEmployee() || purchaseEmployee() || partyChallanHistoryEmployee() || (activeOrGraceEmployee() && profile().role == 'admin' && resource.data.stage == 4);
       allow create: if businessUnlocked() && currentBusinessGeneration() && ((admin() || challanStageOneEmployee()) && claimedChallanNumber(entry)
         && request.resource.data.get('angadiaService', false) is bool
         && request.resource.data.createdAt == request.time);

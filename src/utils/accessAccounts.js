@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   ["challan-stage-2", "Challan Stage 2"],
   ["challan-stage-3", "Challan Stage 3"],
   ["challan-stage-4", "Challan Stage 4"],
+  ["party-challan-history", "Party Challan History"],
 ];
 export const accountEmail = (accessId) => {
   const value = String(accessId).trim().toLowerCase();

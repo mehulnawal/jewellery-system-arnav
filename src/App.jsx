@@ -41,6 +41,12 @@ export default function App() {
           <Route element={<PermissionRoute permission={CHALLAN_PERMISSIONS} />}>
             <Route path="challan" element={<Challan />} />
           </Route>
+          <Route element={<PermissionRoute permission="party-challan-history" />}>
+            <Route
+              path="party-challan-history"
+              element={<PartyChallanHistory />}
+            />
+          </Route>
           <Route element={<PermissionRoute adminOnly />}>
             <Route path="master-prices" element={<MasterPrices />} />
             <Route path="activity-log" element={<ActivityLog />} />
@@ -50,10 +56,6 @@ export default function App() {
             <Route
               path="vendor-purchase-history"
               element={<VendorPurchaseHistory />}
-            />
-            <Route
-              path="party-challan-history"
-              element={<PartyChallanHistory />}
             />
             <Route
               path="admin/vendor-purchase-history"

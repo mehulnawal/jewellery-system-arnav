@@ -121,6 +121,12 @@ const operations = [
     ],
   },
   {
+    label: "Party Challan History",
+    to: "/dashboard/party-challan-history",
+    icon: "party-history",
+    permission: "party-challan-history",
+  },
+  {
     label: "Inventory",
     to: "/dashboard/inventory",
     icon: "inventory",
@@ -142,11 +148,6 @@ const reportLinks = [
     label: "Vendor Purchase History",
     to: "/dashboard/vendor-purchase-history",
     icon: "history",
-  },
-  {
-    label: "Party Challan History",
-    to: "/dashboard/party-challan-history",
-    icon: "party-history",
   },
 ];
 const adminLinks = [

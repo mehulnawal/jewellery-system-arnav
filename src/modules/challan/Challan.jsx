@@ -634,6 +634,7 @@ export const StageTwoModal = ({ record, onClose, onConfirm }) => {
           <div>
             {" "}
             <h3>Process Return / Move to Stage 2</h3>{" "}
+            <span className="stage-two-challan-number">Challan No. {record.number}</span>{" "}
           </div>{" "}
           <button
             type="button"
@@ -5046,6 +5047,7 @@ export default function Challan() {
             >
               <div className="item-head">
                 {" "}
+                <span>Sr. No.</span>{" "}
                 <span>
                   {" "}
                   Inventory SKU *{" "}
@@ -5079,6 +5081,7 @@ export default function Challan() {
               {form.items.map((item, index) => (
                 <div className="challan-item" key={item.id}>
                   {" "}
+                  <span className="challan-item-serial">{index + 1}</span>{" "}
                   <InventoryPicker
                     value={item.sku}
                     inventoryId={item.inventoryId}
@@ -5252,6 +5255,7 @@ export default function Challan() {
                 aria-label="Challan item totals"
               >
                 <strong>TOTAL</strong>
+                <span aria-hidden="true" />
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
                 <span aria-hidden="true" />
@@ -5580,7 +5584,7 @@ export default function Challan() {
           >
             {" "}
             <span>Challan / Party</span> <span>Items</span> <span>Date</span>{" "}
-            <span>Total Pcs</span> {tab === "all" && <span>Stage</span>}{" "}
+            <span>Total Weight</span> {tab === "all" && <span>Stage</span>}{" "}
             <span>Aging</span> <span>Actions</span>{" "}
             <span>Courier Service</span>{" "}
           </div>{" "}
@@ -5638,6 +5642,19 @@ export default function Challan() {
                     </span>
                   </div>
                 )}
+                {Number(row.stage) === 3 && (
+                  <div className="challan-payment-status">
+                    <span className="challan-payment-line">
+                      <span>Pending Amount:</span>{" "}
+                      <b>
+                        {viewCurrency(
+                          row.finalInvoice?.finalInvoiceAmount,
+                          "Unavailable",
+                        )}
+                      </b>
+                    </span>
+                  </div>
+                )}
               </div>{" "}
               <span>{row.items.map((item) => item.sku).join(", ")}</span>{" "}
               <div className="challan-date-cell">
@@ -5653,10 +5670,13 @@ export default function Challan() {
               </div>{" "}
               <b>
                 {" "}
-                {row.items.reduce(
-                  (sum, item) => sum + pieceValue(item.pieces),
-                  0,
+                {weightText(
+                  row.items.reduce(
+                    (sum, item) => sum + (Number(item.weight) || 0),
+                    0,
+                  ),
                 )}{" "}
+                ct{" "}
               </b>{" "}
               {tab === "all" && (
                 <em className={`stage stage-${row.stage}`}>

@@ -1169,6 +1169,13 @@ html[data-theme="dark"] .challan-aging-badge.red {
   line-height: 1.25;
   margin: 0;
 }
+.stage-two-challan-number {
+  color: var(--ui-muted, #64748b);
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  margin-top: 4px;
+}
 .stage-two-close {
   align-items: center;
   background: transparent !important;
@@ -2500,13 +2507,13 @@ html[data-theme="dark"] .challan-view-summary {
 .challan-item-totals {
   column-gap: 12px;
   grid-template-columns:
-    minmax(180px, 1.6fr) minmax(100px, 0.85fr) minmax(80px, 0.7fr)
+    minmax(54px, 0.45fr) minmax(180px, 1.6fr) minmax(100px, 0.85fr) minmax(80px, 0.7fr)
     minmax(70px, 0.65fr) minmax(118px, 0.95fr) minmax(84px, 0.7fr) minmax(
       110px,
       0.9fr
     )
     minmax(108px, 0.85fr) minmax(145px, 1.15fr) 76px;
-  min-width: 1190px;
+  min-width: 1244px;
 }
 .item-head {
   align-items: end;
@@ -2522,6 +2529,12 @@ html[data-theme="dark"] .challan-view-summary {
   border-top: 0;
   margin: 0;
   padding: 12px;
+}
+.challan-item-serial {
+  align-self: center;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 .challan-item-totals {
   border-radius: 0 0 10px 10px;
@@ -3851,22 +3864,22 @@ html[data-theme="dark"] .challan-image-upload:focus-visible {
 .challan-edit-goods .item-head,
 .challan-edit-goods .challan-item,
 .challan-edit-goods .challan-item-totals {
-  grid-template-columns: minmax(180px, 1.6fr) 100px 80px 70px 90px repeat(
+  grid-template-columns: 54px minmax(180px, 1.6fr) 100px 80px 70px 90px repeat(
       6,
       100px
     ) 110px 95px 130px 165px 76px;
-  min-width: 2020px;
+  min-width: 2074px;
 }
 .item-head,
 .challan-item,
 .challan-item-totals {
   display: grid;
   grid-template-columns:
-    minmax(180px, 1.6fr) minmax(100px, 0.85fr) minmax(80px, 0.7fr)
+    minmax(54px, 0.45fr) minmax(180px, 1.6fr) minmax(100px, 0.85fr) minmax(80px, 0.7fr)
     minmax(70px, 0.65fr) minmax(118px, 0.95fr) minmax(84px, 0.7fr)
     minmax(110px, 0.9fr) minmax(108px, 0.85fr) minmax(95px, 0.8fr)
     minmax(130px, 1fr) minmax(165px, 1.2fr) 76px;
-  min-width: 1490px;
+  min-width: 1544px;
 }
 .challan-item-totals {
   display: grid;
