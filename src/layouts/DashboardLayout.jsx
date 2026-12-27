@@ -150,6 +150,12 @@ const reportLinks = [
     icon: "party-history",
     permission: "party-challan-history",
   },
+  {
+    label: "Return Summary",
+    to: "/dashboard/return-summary",
+    icon: "report",
+    permission: "challan-stage-2",
+  },
 ];
 const adminLinks = [
   {

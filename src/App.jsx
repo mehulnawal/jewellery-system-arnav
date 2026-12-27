@@ -12,6 +12,7 @@ import WeeklyReport from "./modules/weeklyReport/WeeklyReport";
 import Purchase from "./modules/purchase/Purchase";
 import VendorPurchaseHistory from "./modules/history/VendorPurchaseHistory";
 import PartyChallanHistory from "./modules/history/PartyChallanHistory";
+import ReturnSummary from "./modules/history/ReturnSummary";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import MasterPrices from "./modules/masterPrices/MasterPrices";
@@ -46,6 +47,9 @@ export default function App() {
               path="party-challan-history"
               element={<PartyChallanHistory />}
             />
+          </Route>
+          <Route element={<PermissionRoute permission="challan-stage-2" />}>
+            <Route path="return-summary" element={<ReturnSummary />} />
           </Route>
           <Route element={<PermissionRoute adminOnly />}>
             <Route path="master-prices" element={<MasterPrices />} />
