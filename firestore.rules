@@ -594,6 +594,16 @@ service cloud.firestore {
       allow delete: if businessUnlocked() && activeEmployee()
         && profile().role in ['employee', 'staff', 'admin', 'superadmin'];
     }
+    match /staffList/{entry} {
+      allow read: if activeEmployee() || admin();
+      allow create, update: if businessUnlocked() && admin()
+        && request.resource.data.keys().hasAll(['name', 'order'])
+        && request.resource.data.keys().hasOnly(['name', 'order'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.order is int;
+      allow delete: if businessUnlocked() && admin();
+    }
     match /activityLogFirstLogins/{entry} { allow get: if admin() || activeOrGraceEmployee(); allow list: if admin(); allow create: if businessUnlocked() && currentBusinessGeneration() && (admin() || (activeOrGraceEmployee() && authenticActor())); allow update, delete: if businessUnlocked() && currentBusinessGeneration() && (false); }
   }
 }

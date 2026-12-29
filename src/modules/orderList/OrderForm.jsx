@@ -86,7 +86,13 @@ export function OrderModal({
   );
 }
 
-export default function OrderForm({ record, onClose, onSave, onMarkIncomplete }) {
+export default function OrderForm({
+  record,
+  onClose,
+  onSave,
+  onMarkIncomplete,
+  staffNames = [],
+}) {
   const [form, setForm] = useState(() => ({
     orderDate: record?.orderDate || localOrderDate(),
     clientName: record?.clientName || "",
@@ -245,9 +251,8 @@ export default function OrderForm({ record, onClose, onSave, onMarkIncomplete })
               <span>
                 Staff Name <span className="order-required">*</span>
               </span>
-              <input
+              <select
                 value={form.staffName}
-                placeholder="Enter staff name"
                 aria-invalid={Boolean(
                   showError("staffName") && errors.staffName,
                 )}
@@ -255,7 +260,17 @@ export default function OrderForm({ record, onClose, onSave, onMarkIncomplete })
                 onBlur={() =>
                   setTouched((current) => ({ ...current, staffName: true }))
                 }
-              />
+              >
+                <option value="">Select staff</option>
+                {form.staffName && !staffNames.includes(form.staffName) && (
+                  <option value={form.staffName}>{form.staffName}</option>
+                )}
+                {staffNames.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
               {showError("staffName") && errors.staffName && (
                 <small className="order-error">{errors.staffName}</small>
               )}

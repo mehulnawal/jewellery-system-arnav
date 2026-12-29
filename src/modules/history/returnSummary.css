@@ -65,7 +65,8 @@
   text-transform: uppercase;
 }
 .return-summary-filters input,
-.return-summary-table-wrap input {
+.return-summary-table-wrap input,
+.return-summary-table-wrap select {
   background: var(--ui-surface-raised);
   border: 1px solid var(--ui-border);
   border-radius: 8px;
@@ -183,12 +184,12 @@
 .return-summary-table-wrap td:nth-child(3) {
   white-space: normal;
 }
-.return-summary-table-wrap input {
+.return-summary-table-wrap input,
+.return-summary-table-wrap select {
   height: 36px;
   min-width: 48px;
   text-align: center;
-  text-transform: uppercase;
-  width: 54px;
+  width: 100%;
 }
 .return-summary-table-wrap tbody tr:last-child td {
   border-bottom: 0;

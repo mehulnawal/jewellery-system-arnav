@@ -92,6 +92,7 @@
 .order-toolbar input,
 .order-toolbar select,
 .order-field input:not([type="file"]),
+.order-field select,
 .order-field textarea {
   width: 100%;
   box-sizing: border-box;
@@ -111,6 +112,9 @@
   color: var(--ui-placeholder);
 }
 .order-toolbar select {
+  padding-right: 24px;
+}
+.order-field select {
   padding-right: 24px;
 }
 .order-toolbar > .order-button {
@@ -352,7 +356,8 @@
   font-size: 0.75rem;
   font-weight: 500;
 }
-.order-field input[aria-invalid="true"] {
+.order-field input[aria-invalid="true"],
+.order-field select[aria-invalid="true"] {
   border-color: #c52727;
 }
 .order-drop {

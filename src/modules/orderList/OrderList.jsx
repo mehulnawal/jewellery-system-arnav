@@ -11,6 +11,7 @@ import { db } from "../../firebase/config";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../../ui/ToastContext";
 import { uploadChallanImage } from "../../utils/cloudinary";
+import { DEFAULT_STAFF_NAMES, subscribeStaffList } from "../staffList";
 import OrderForm, { OrderModal } from "./OrderForm";
 import {
   ORDER_PAGE_SIZE,
@@ -196,6 +197,7 @@ export default function OrderList() {
   const { user } = useAuth();
   const toast = useToast();
   const [orders, setOrders] = useState([]);
+  const [staffNames, setStaffNames] = useState(DEFAULT_STAFF_NAMES);
   const [loading, setLoading] = useState(true);
   const [readError, setReadError] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -220,6 +222,15 @@ export default function OrderList() {
         },
       ),
     [],
+  );
+  useEffect(
+    () =>
+      subscribeStaffList(
+        setStaffNames,
+        () => toast("Staff list sync unavailable. Showing default names.", "error"),
+        user?.role === "superadmin",
+      ),
+    [toast, user?.role],
   );
   const clients = useMemo(
     () =>
@@ -508,7 +519,11 @@ export default function OrderList() {
         </>
       )}
       {modal?.type === "add" && (
-        <OrderForm onClose={() => setModal(null)} onSave={save} />
+        <OrderForm
+          onClose={() => setModal(null)}
+          onSave={save}
+          staffNames={staffNames}
+        />
       )}
       {modal?.type === "edit" && (
         <OrderForm
@@ -516,6 +531,7 @@ export default function OrderList() {
           onClose={() => setModal(null)}
           onSave={save}
           onMarkIncomplete={markOrderIncomplete}
+          staffNames={staffNames}
         />
       )}
       {modal?.type === "view" && (

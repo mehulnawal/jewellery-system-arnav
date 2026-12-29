@@ -1,7 +1,9 @@
 import { collection, onSnapshot } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { db } from "../../firebase/config";
+import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../../ui/ToastContext";
+import { DEFAULT_STAFF_NAMES, subscribeStaffList } from "../staffList";
 import { formatDate } from "./historyShared";
 import "./returnSummary.css";
 
@@ -59,8 +61,10 @@ const buildPrintHtml = (rows, selectedDate, fromDate, toDate, receivedBy) => {
 };
 
 export default function ReturnSummary() {
+  const { user } = useAuth();
   const toast = useToast();
   const [records, setRecords] = useState([]);
+  const [staffNames, setStaffNames] = useState(DEFAULT_STAFF_NAMES);
   const [loading, setLoading] = useState(true);
   const [singleDate, setSingleDate] = useState(() => localDateKey());
   const [fromDate, setFromDate] = useState("");
@@ -84,6 +88,15 @@ export default function ReturnSummary() {
         },
       ),
     [toast],
+  );
+  useEffect(
+    () =>
+      subscribeStaffList(
+        setStaffNames,
+        () => toast("Staff list sync unavailable. Showing default names.", "error"),
+        user?.role === "superadmin",
+      ),
+    [toast, user?.role],
   );
 
   const allReturns = useMemo(
@@ -286,18 +299,29 @@ export default function ReturnSummary() {
                     <td>{weightLabel(row.returnWeight)}</td>
                     <td>{formatDate(row.returnDate)}</td>
                     <td>
-                      <input
+                      <select
                         aria-label={`Received by for Challan ${row.challanNo}`}
-                        autoComplete="off"
-                        maxLength={1}
                         value={receivedBy[row.id] || ""}
                         onChange={(event) =>
                           setReceivedBy((current) => ({
                             ...current,
-                            [row.id]: event.target.value.slice(0, 1),
+                            [row.id]: event.target.value,
                           }))
                         }
-                      />
+                      >
+                        <option value="">Select staff</option>
+                        {receivedBy[row.id] &&
+                          !staffNames.includes(receivedBy[row.id]) && (
+                            <option value={receivedBy[row.id]}>
+                              {receivedBy[row.id]}
+                            </option>
+                          )}
+                        {staffNames.map((name) => (
+                          <option key={name} value={name}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                   </tr>
                 ))}
