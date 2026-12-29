@@ -180,8 +180,8 @@ export default function BusinessDashboard() {
   const hasAttention = Boolean(
     (challanReady &&
       (analytics.oldChallans.d5 ||
-        analytics.oldChallans.h60 ||
-        analytics.oldChallans.h24)) ||
+        analytics.oldChallans.d3 ||
+        analytics.oldChallans.d1)) ||
     (challanReady && permittedStages.includes(3) && analytics.stage[2].count) ||
     (purchaseReady && analytics.purchaseDue.overdue.count) ||
     (inventoryReady && analytics.aged90.weight),
@@ -433,22 +433,22 @@ export default function BusinessDashboard() {
                       <small>S1/S2 still active</small>
                     </button>
                   )}
-                  {analytics.oldChallans.h60 > 0 && (
+                  {analytics.oldChallans.d3 > 0 && (
                     <button
-                      onClick={() => go(challanPath, { dashboardAge: "60h" })}
+                      onClick={() => go(challanPath, { dashboardAge: "3d" })}
                     >
-                      <span>Challans 60h+ old</span>
-                      <strong>{analytics.oldChallans.h60}</strong>
+                      <span>Challans 3+ days old</span>
+                      <strong>{analytics.oldChallans.d3}</strong>
                       <small>Under 5 days</small>
                     </button>
                   )}
-                  {analytics.oldChallans.h24 > 0 && (
+                  {analytics.oldChallans.d1 > 0 && (
                     <button
-                      onClick={() => go(challanPath, { dashboardAge: "24h" })}
+                      onClick={() => go(challanPath, { dashboardAge: "1d" })}
                     >
-                      <span>Challans 24h+ old</span>
-                      <strong>{analytics.oldChallans.h24}</strong>
-                      <small>Under 60 hours</small>
+                      <span>Challans 1+ day old</span>
+                      <strong>{analytics.oldChallans.d1}</strong>
+                      <small>Under 3 days</small>
                     </button>
                   )}
                   {permittedStages.includes(3) &&

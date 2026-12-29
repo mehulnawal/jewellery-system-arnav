@@ -358,13 +358,13 @@ export function buildDashboardAnalytics({
           : null,
     }));
   const aged90 = aging[3];
-  const oldChallans = { h24: 0, h60: 0, d5: 0 };
+  const oldChallans = { d1: 0, d3: 0, d5: 0 };
   for (const challan of challans) {
     if (![1, 2].includes(Number(challan.stage) || 1)) continue;
-    const hours = challanAging(challan, now).elapsed / 3600000;
-    if (hours >= 120) oldChallans.d5 += 1;
-    else if (hours >= 60) oldChallans.h60 += 1;
-    else if (hours >= 24) oldChallans.h24 += 1;
+    const { days } = challanAging(challan, now);
+    if (days >= 5) oldChallans.d5 += 1;
+    else if (days >= 3) oldChallans.d3 += 1;
+    else if (days >= 1) oldChallans.d1 += 1;
   }
   const atRisk = allGroups
     .filter(

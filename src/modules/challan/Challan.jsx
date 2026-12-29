@@ -2692,15 +2692,15 @@ export default function Challan() {
               ? challanAging(item, clock).status
               : "complete";
           const matchAge = agingFilter === "all" || agingStatus === agingFilter;
-          const hours = challanAging(item, clock).elapsed / 3600000;
+          const { days } = challanAging(item, clock);
           const matchDashboardAge =
             !dashboardAge ||
             ([1, 2].includes(Number(item.stage) || 1) &&
               (dashboardAge === "5d"
-                ? hours >= 120
-                : dashboardAge === "60h"
-                  ? hours >= 60 && hours < 120
-                  : hours >= 24 && hours < 60));
+                ? days >= 5
+                : dashboardAge === "3d"
+                  ? days >= 3 && days < 5
+                  : days >= 1 && days < 3));
           return (
             (tab === "all" || item.stage === Number(tab)) &&
             (!dateFilter || item.date === dateFilter) &&
@@ -5450,9 +5450,9 @@ export default function Challan() {
           Age filter:{" "}
           {dashboardAge === "5d"
             ? "5+ days"
-            : dashboardAge === "60h"
-              ? "60h to 5d"
-              : "24h to 60h"}{" "}
+            : dashboardAge === "3d"
+              ? "3 to 4 days"
+              : "1 to 2 days"}{" "}
           ×
         </button>
       )}
@@ -5577,9 +5577,9 @@ export default function Challan() {
             <small>All aging levels</small>
           </button>
           {[
-            ["green", "Green", "24 hours"],
-            ["yellow", "Yellow", "60 hours"],
-            ["red", "Red", "5 days"],
+            ["green", "Green", "Today"],
+            ["yellow", "Yellow", "1 to 4 days"],
+            ["red", "Red", "5+ days"],
           ].map(([status, label, timing]) => (
             <button
               key={status}
