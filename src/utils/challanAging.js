@@ -21,8 +21,21 @@ export const formatElapsed = (milliseconds) => {
       : `${mins}m`;
 };
 
+// Challan dates are calendar dates in the user's local time zone.
+export const challanDateStart = (record) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(record.date || ""));
+  if (match) {
+    const [, year, month, day] = match.map(Number);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day)
+      return date.getTime();
+  }
+  return timestampMs(record.createdAt) || timestampMs(record.createdAtMs);
+};
+
 export const challanAging = (record, now = Date.now()) => {
-  const elapsed = Math.max(0, now - timestampMs(record.createdAt));
+  const start = challanDateStart(record);
+  const elapsed = start ? Math.max(0, now - start) : 0;
   const status =
     elapsed < CHALLAN_AGING.green
       ? "green"

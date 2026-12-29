@@ -160,9 +160,9 @@ export default function PartyChallanHistory() {
         );
       if (filters.sort === "aging-oldest") {
         const leftAge =
-          Number(left.stage) < 4 ? challanAging(left, clock).elapsedMs : -1;
+          Number(left.stage) < 4 ? challanAging(left, clock).elapsed : -1;
         const rightAge =
-          Number(right.stage) < 4 ? challanAging(right, clock).elapsedMs : -1;
+          Number(right.stage) < 4 ? challanAging(right, clock).elapsed : -1;
         return rightAge - leftAge;
       }
       return String(right.date || "").localeCompare(String(left.date || ""));

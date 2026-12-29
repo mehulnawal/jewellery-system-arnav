@@ -121,6 +121,17 @@ const operations = [
     ],
   },
   {
+    label: "Challan Index",
+    to: "/dashboard/challan-index",
+    icon: "history",
+    permission: [
+      "challan-stage-1",
+      "challan-stage-2",
+      "challan-stage-3",
+      "challan-stage-4",
+    ],
+  },
+  {
     label: "Inventory",
     to: "/dashboard/inventory",
     icon: "inventory",

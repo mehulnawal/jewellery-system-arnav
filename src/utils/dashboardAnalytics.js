@@ -1,6 +1,7 @@
 import { normalizeSize } from "./dimensions.js";
 import { shapeName } from "./shapes.js";
 import { paymentProgress } from "./settlementPayments.js";
+import { challanAging } from "./challanAging.js";
 const DAY = 86400000;
 const finite = (value) =>
   value !== null &&
@@ -360,9 +361,7 @@ export function buildDashboardAnalytics({
   const oldChallans = { h24: 0, h60: 0, d5: 0 };
   for (const challan of challans) {
     if (![1, 2].includes(Number(challan.stage) || 1)) continue;
-    const created = instant(challan.createdAt) || instant(challan.createdAtMs);
-    if (!created) continue;
-    const hours = (now - created) / 3600000;
+    const hours = challanAging(challan, now).elapsed / 3600000;
     if (hours >= 120) oldChallans.d5 += 1;
     else if (hours >= 60) oldChallans.h60 += 1;
     else if (hours >= 24) oldChallans.h24 += 1;

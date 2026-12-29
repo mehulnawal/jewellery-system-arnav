@@ -5,6 +5,7 @@ import BusinessDashboard from "./modules/dashboard/BusinessDashboard";
 import Inventory from "./modules/inventory/Inventory";
 import CheckInventory from "./modules/checkInventory/CheckInventory";
 import Challan from "./modules/challan/Challan";
+import ChallanIndex from "./modules/challan/ChallanIndex";
 import OrderList from "./modules/orderList/OrderList";
 import AdminSettings from "./modules/admin/AdminSettings";
 import ActivityLog from "./modules/activityLog/ActivityLog";
@@ -41,6 +42,7 @@ export default function App() {
           </Route>
           <Route element={<PermissionRoute permission={CHALLAN_PERMISSIONS} />}>
             <Route path="challan" element={<Challan />} />
+            <Route path="challan-index" element={<ChallanIndex />} />
           </Route>
           <Route element={<PermissionRoute permission="party-challan-history" />}>
             <Route

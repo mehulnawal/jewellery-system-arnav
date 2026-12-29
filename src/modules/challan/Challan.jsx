@@ -2692,9 +2692,7 @@ export default function Challan() {
               ? challanAging(item, clock).status
               : "complete";
           const matchAge = agingFilter === "all" || agingStatus === agingFilter;
-          const created =
-            timestampMs(item.createdAt) || Number(item.createdAtMs || 0);
-          const hours = created ? (clock - created) / 3600000 : 0;
+          const hours = challanAging(item, clock).elapsed / 3600000;
           const matchDashboardAge =
             !dashboardAge ||
             ([1, 2].includes(Number(item.stage) || 1) &&
