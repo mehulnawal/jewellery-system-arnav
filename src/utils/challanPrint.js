@@ -69,7 +69,8 @@ export const formatChallanDate = (value) => {
 
 // Match the A5 landscape printable area, leaving a small allowance for rounding.
 const PRINT_WIDTH_MM = 203;
-const PRINT_HEIGHT_PX = (140 * 96) / 25.4;
+const PRINT_HEIGHT_PX = (137 * 96) / 25.4;
+const ITEMS_PER_PRINT_PAGE = 15;
 
 export function fitChallanPrint(document) {
   const copies = [...document.querySelectorAll(".copy")];
@@ -246,23 +247,24 @@ export function buildChallanPrint(record) {
       })
       .join("") +
     "</tr>";
-  const copy = (
-    label,
-    { includeCourierService, includeNotes },
-  ) => `<section class="copy"><header><b>${label}</b><h1>CHALLAN DETAILS</h1></header>
+  const pageCount = Math.max(1, Math.ceil(items.length / ITEMS_PER_PRINT_PAGE));
+  const copy = (label, { includeCourierService, includeNotes }) =>
+    Array.from({ length: pageCount }, (_, pageIndex) => {
+      const start = pageIndex * ITEMS_PER_PRINT_PAGE;
+      const pageItems = items.slice(start, start + ITEMS_PER_PRINT_PAGE);
+      const lastPage = pageIndex === pageCount - 1;
+      return `<section class="copy"><header><b>${label}${pageCount > 1 ? ` · Page ${pageIndex + 1} of ${pageCount}` : ""}</b><h1>CHALLAN DETAILS</h1></header>
     <div class="details"><p><strong>Challan No:</strong> ${escape(record.number)}</p><p><strong>Party:</strong> ${escape(record.party)}</p><p><strong>Date:</strong> ${date}</p><p><strong>Current Stage:</strong> Stage ${stage}</p></div>
-    <table><colgroup>${colgroup}</colgroup><thead><tr>${columns.map((column) => `<th>${column.name}</th>`).join("")}</tr></thead><tbody>${items.map(row).join("")}</tbody></table><div class="copy-ending"><table class="ending-totals"><colgroup>${colgroup}</colgroup><tfoot><tr>${columns.map((column) => `<td>${column.footer?.() || ""}</td>`).join("")}</tr></tfoot></table>
+    <table><colgroup>${colgroup}</colgroup><thead><tr>${columns.map((column) => `<th>${column.name}</th>`).join("")}</tr></thead><tbody>${pageItems.map((item, index) => row(item, start + index)).join("")}</tbody></table>${lastPage ? `<div class="copy-ending"><table class="ending-totals"><colgroup>${colgroup}</colgroup><tfoot><tr>${columns.map((column) => `<td>${column.footer?.() || ""}</td>`).join("")}</tr></tfoot></table>
     ${record.paymentSummary && stage === 3 ? `<p class="settlement">Paid to Date: ${amountOrUnknown(record.paymentSummary.amountPaid)} · Discount to Date: ${amountOrUnknown(record.paymentSummary.settlementDiscountAmount)} · Outstanding Amount: ${amountOrUnknown(record.paymentSummary.remaining)}</p>` : ""}
     ${settlement ? `<p class="settlement">Paid: ${amountOrUnknown(settlement.amountPaid)} · Settlement Discount: ${amountOrUnknown(settlement.settlementDiscountAmount)} · Actual Received: ${amountOrUnknown(settlement.actualReceivedAmount)} · <strong>Outstanding Amount: ${amountOrUnknown(settlement.remaining)}</strong></p>` : ""}
     ${includeCourierService ? `<p class="notes"><strong>Courier Service:</strong> ${angadiaServiceText(record)}</p>` : ""}
     ${includeNotes ? `<p class="notes"><strong>Notes:</strong> ${escape(record.notes || "-")}</p>` : ""}
-    <div class="signature ${stage <= 2 ? "signature-stage-one" : "signature-customer-only"}">${stage <= 2 ? '<span>Issuer Signature</span>' : ""}<span>Customer Signature</span></div></div></section>`;
-  const copies = [copy("ORIGINAL", { includeCourierService: true, includeNotes: false })];
+    <div class="signature ${stage <= 2 ? "signature-stage-one" : "signature-customer-only"}">${stage <= 2 ? '<span>Issuer Signature</span>' : ""}<span>Customer Signature</span></div></div>` : ""}</section>`;
+    });
+  const copies = copy("ORIGINAL", { includeCourierService: true, includeNotes: false });
   if (stage === 1)
-    copies.push(
-      copy("DUPLICATE", { includeCourierService: false, includeNotes: false }),
-    );
-  const density = items.length > 35 ? "tight" : items.length > 20 ? "compact" : "normal";
+    copies.push(...copy("DUPLICATE", { includeCourierService: false, includeNotes: false }));
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(record.number)}</title><style>
     *{box-sizing:border-box}
     body{font-family:Arial,sans-serif;color:#172033;background:#fff;width:${PRINT_WIDTH_MM}mm;margin:12px auto}
@@ -276,11 +278,6 @@ export function buildChallanPrint(record) {
     table{table-layout:fixed;border-collapse:collapse;width:100%;margin:1.5mm 0 0;font-size:7pt}
     th,td{border:1px solid #94a3b8;padding:.8mm .5mm;text-align:center;overflow-wrap:anywhere}
     th{background:#eef2f7;font-size:6.5pt;text-transform:uppercase}
-    .compact table{font-size:6.5pt}
-    .compact th,.compact td{padding:.5mm .4mm}
-    .tight table{font-size:5.5pt}
-    .tight th{font-size:5pt}
-    .tight th,.tight td{padding:.3mm .3mm}
     td:nth-child(2){text-align:left}
     tr{break-inside:avoid;page-break-inside:avoid}
     tfoot{font-weight:bold;background:#f1f5f9}
@@ -290,7 +287,7 @@ export function buildChallanPrint(record) {
     .signature{display:flex;justify-content:space-between;gap:8mm;margin-top:1.5mm;padding-top:5mm;break-inside:avoid;page-break-inside:avoid}
     .signature-customer-only{justify-content:flex-end}
     .signature span{border-top:1px solid #334155;text-align:center;width:55mm;padding-top:1mm;font-size:8pt;font-weight:bold}
-    @page{size:A5 landscape;margin:3mm}
+    @page{size:A5 landscape;margin:6mm 3mm 3mm}
     @media print{
       body{margin:0}
       .copy{break-inside:auto;page-break-inside:auto}
@@ -298,5 +295,5 @@ export function buildChallanPrint(record) {
       thead{display:table-header-group}
       tfoot{display:table-row-group}
     }
-    </style></head><body class="${density}">${copies.join("")}</body></html>`;
+    </style></head><body>${copies.join("")}</body></html>`;
 }
