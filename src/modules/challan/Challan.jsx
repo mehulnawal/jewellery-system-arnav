@@ -10,6 +10,7 @@ import StageTwoPricesModal from "./StageTwoPricesModal.jsx";
 import {
   buildChallanPrint,
   buildChallanListPrint,
+  fitChallanPrint,
   angadiaServiceText,
   formatChallanDate,
 } from "../../utils/challanPrint.js";
@@ -4048,7 +4049,11 @@ export default function Challan() {
     popup.document.write(buildChallanPrint(record));
     popup.document.close();
     popup.focus();
-    window.setTimeout(() => popup.print(), 250);
+    window.setTimeout(() => {
+      if (popup.closed) return;
+      fitChallanPrint(popup.document);
+      popup.print();
+    }, 250);
   };
   const exportChallan = async (record) => {
     const XLSX = await import("xlsx");

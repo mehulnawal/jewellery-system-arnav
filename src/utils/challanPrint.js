@@ -67,6 +67,32 @@ export const formatChallanDate = (value) => {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : text || "-";
 };
 
+// Match the A5 landscape printable area, leaving a small allowance for rounding.
+const PRINT_WIDTH_MM = 203;
+const PRINT_HEIGHT_PX = (140 * 96) / 25.4;
+
+export function fitChallanPrint(document) {
+  const copies = [...document.querySelectorAll(".copy")];
+  if (!copies.length) return;
+  let scale = 1;
+  const applyScale = () => {
+    for (const copy of copies) {
+      copy.style.zoom = String(scale);
+      copy.style.width = `${PRINT_WIDTH_MM / scale}mm`;
+    }
+  };
+  const tallestCopy = () =>
+    Math.max(...copies.map((copy) => copy.getBoundingClientRect().height));
+  applyScale();
+  let height = tallestCopy();
+  // Keep Original and Duplicate at the same scale for a consistent print.
+  while (height > PRINT_HEIGHT_PX && scale > 0.8) {
+    scale = Math.max(0.8, Math.min(scale - 0.01, scale * PRINT_HEIGHT_PX / height));
+    applyScale();
+    height = tallestCopy();
+  }
+}
+
 export function buildChallanListPrint(records, stageLabels = {}) {
   const rows =
     records
@@ -232,11 +258,45 @@ export function buildChallanPrint(record) {
     ${includeNotes ? `<p class="notes"><strong>Notes:</strong> ${escape(record.notes || "-")}</p>` : ""}
     <div class="signature ${stage <= 2 ? "signature-stage-one" : "signature-customer-only"}">${stage <= 2 ? '<span>Issuer Signature</span>' : ""}<span>Customer Signature</span></div></div></section>`;
   const copies = [copy("ORIGINAL", { includeCourierService: true, includeNotes: false })];
-  if (stage === 1 || stage === 4)
+  if (stage === 1)
     copies.push(
       copy("DUPLICATE", { includeCourierService: false, includeNotes: false }),
     );
+  const density = items.length > 35 ? "tight" : items.length > 20 ? "compact" : "normal";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(record.number)}</title><style>
-    *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172033;background:#fff;margin:16px}.copy{border:1.5px solid #334155;margin-bottom:12px;padding:12px}.copy header{break-after:avoid;page-break-after:avoid;border-bottom:2px solid #334155;display:flex;align-items:center;justify-content:space-between;padding-bottom:6px;margin-bottom:8px}.copy header b{border:1px solid #334155;font-size:11px;letter-spacing:.1em;padding:5px 8px}h1{font-size:18px;margin:0}.details{break-inside:avoid;break-after:avoid;page-break-after:avoid;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px}.details p,.notes,.settlement{font-size:11px;margin:3px 0}table{table-layout:fixed;border-collapse:collapse;width:100%;margin:8px 0 0;font-size:10px}th,td{border:1px solid #94a3b8;padding:3px 2px;text-align:center;overflow-wrap:anywhere}th{background:#eef2f7;font-size:9px;text-transform:uppercase}td:nth-child(2){text-align:left}tr{break-inside:avoid}tfoot{font-weight:bold;background:#f1f5f9}.copy-ending{break-inside:auto;page-break-inside:auto}.ending-totals{margin-top:0}.notes{white-space:pre-wrap;overflow-wrap:anywhere}.signature{display:flex;justify-content:space-between;gap:10mm;margin-top:3mm;padding-top:7mm;break-inside:avoid;page-break-inside:avoid}.signature-customer-only{justify-content:flex-end}.signature span{border-top:1px solid #334155;text-align:center;width:70mm;padding-top:2mm;font-size:12px;font-weight:bold}@page{size:A4;margin:10mm}@media print{body{margin:0}.copy{break-inside:auto}thead{display:table-header-group}tfoot{display:table-row-group}}
-    </style></head><body>${copies.join("")}</body></html>`;
+    *{box-sizing:border-box}
+    body{font-family:Arial,sans-serif;color:#172033;background:#fff;width:${PRINT_WIDTH_MM}mm;margin:12px auto}
+    .copy{border:1px solid #334155;padding:2mm}
+    .copy + .copy{margin-top:4mm}
+    .copy header{break-after:avoid;page-break-after:avoid;border-bottom:1.5px solid #334155;display:flex;align-items:center;justify-content:space-between;padding-bottom:1mm;margin-bottom:1.5mm}
+    .copy header b{border:1px solid #334155;font-size:8pt;letter-spacing:.06em;padding:1mm 2mm}
+    h1{font-size:13pt;margin:0}
+    .details{break-inside:avoid;break-after:avoid;page-break-after:avoid;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5mm 3mm}
+    .details p,.notes,.settlement{font-size:8pt;margin:.5mm 0;overflow-wrap:anywhere}
+    table{table-layout:fixed;border-collapse:collapse;width:100%;margin:1.5mm 0 0;font-size:7pt}
+    th,td{border:1px solid #94a3b8;padding:.8mm .5mm;text-align:center;overflow-wrap:anywhere}
+    th{background:#eef2f7;font-size:6.5pt;text-transform:uppercase}
+    .compact table{font-size:6.5pt}
+    .compact th,.compact td{padding:.5mm .4mm}
+    .tight table{font-size:5.5pt}
+    .tight th{font-size:5pt}
+    .tight th,.tight td{padding:.3mm .3mm}
+    td:nth-child(2){text-align:left}
+    tr{break-inside:avoid;page-break-inside:avoid}
+    tfoot{font-weight:bold;background:#f1f5f9}
+    .copy-ending{break-inside:avoid;page-break-inside:avoid}
+    .ending-totals{margin-top:0}
+    .notes{white-space:pre-wrap}
+    .signature{display:flex;justify-content:space-between;gap:8mm;margin-top:1.5mm;padding-top:5mm;break-inside:avoid;page-break-inside:avoid}
+    .signature-customer-only{justify-content:flex-end}
+    .signature span{border-top:1px solid #334155;text-align:center;width:55mm;padding-top:1mm;font-size:8pt;font-weight:bold}
+    @page{size:A5 landscape;margin:3mm}
+    @media print{
+      body{margin:0}
+      .copy{break-inside:auto;page-break-inside:auto}
+      .copy + .copy{break-before:page;page-break-before:always;margin-top:0}
+      thead{display:table-header-group}
+      tfoot{display:table-row-group}
+    }
+    </style></head><body class="${density}">${copies.join("")}</body></html>`;
 }
