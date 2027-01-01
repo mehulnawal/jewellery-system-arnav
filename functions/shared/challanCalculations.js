@@ -3,9 +3,10 @@ const decimal = (value, label) => {
   if (typeof value === "number" && !Number.isFinite(value))
     throw new Error(label + " must be a finite number.");
   const text = String(value ?? "").trim();
-  if (!/^\d+(?:\.\d+)?$/.test(text))
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text))
     throw new Error(label + " must be a valid nonnegative number.");
-  const [whole, fraction = ""] = text.split(".");
+  const [integer = "", fraction = ""] = text.split(".");
+  const whole = integer || "0";
   return {
     whole,
     fraction,
@@ -33,7 +34,7 @@ export const moneyCents = (
   if (blankZero && (value === "" || value === null || value === undefined))
     return 0n;
   const parts = decimal(value, label);
-  if (strict && parts.fraction.length > 2)
+  if (strict && parts.fraction.replace(/0+$/, "").length > 2)
     throw new Error(label + " must have at most 2 decimal places.");
   return roundedUnits(parts, 2);
 };
@@ -48,7 +49,7 @@ export const weightMillis = (
   { strict = false } = {},
 ) => {
   const parts = decimal(value, label);
-  if (strict && parts.fraction.length > 3)
+  if (strict && parts.fraction.replace(/0+$/, "").length > 3)
     throw new Error(label + " must have at most 3 decimal places.");
   return roundedUnits(parts, 3);
 };
@@ -59,7 +60,7 @@ export const strictWeight = (value, label = "Weight") =>
   fromMillis(weightMillis(value, label, { strict: true }));
 export const wholePieces = (value, label = "Pieces") => {
   const parts = decimal(value, label);
-  if (parts.fraction.length || !Number.isSafeInteger(Number(parts.whole)))
+  if (/[1-9]/.test(parts.fraction) || !Number.isSafeInteger(Number(parts.whole)))
     throw new Error(label + " must be a whole number.");
   return Number(parts.whole);
 };

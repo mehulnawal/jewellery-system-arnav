@@ -71,6 +71,7 @@ import {
   settlementForRecord,
   matchesSettlementFilter,
   strictMoney,
+  strictWeight,
   updateReturnRows,
   weightMillis,
   wholePieces,
@@ -3008,6 +3009,21 @@ export default function Challan() {
         return;
       }
       const items = form.items.filter((item) => item.sku.trim());
+      // Validate completed rows consistently for both creation and editing.
+      for (const [index, item] of items.entries()) {
+        try {
+          if (!item.inventoryId)
+            throw new Error("Select an Inventory SKU from the list.");
+          if (widthError(item.width)) throw new Error(widthError(item.width));
+          if (strictWeight(item.weight, "Weight") <= 0)
+            throw new Error("Weight must be greater than zero.");
+          wholePieces(item.pieces === "" ? 0 : item.pieces, "Pieces");
+          priceWeightedItem(item.weight, item.amount, item.discount);
+        } catch (error) {
+          setFormError("Row " + (index + 1) + " (" + item.sku + "): " + error.message);
+          return;
+        }
+      }
       const invalidWidth = items.find((item) => widthError(item.width));
       if (invalidWidth) {
         setFormError(widthError(invalidWidth.width));
@@ -3215,7 +3231,9 @@ export default function Challan() {
       }).catch((error) =>
         console.warn("Challan activity could not be saved.", error),
       );
-      if (!editingId && !existingParty) await saveParty(party);
+      if (!editingId && !existingParty) {
+        void saveParty(party).catch(error => console.warn("Party could not be saved separately.", error));
+      }
       editOriginal.current = null;
       setEditingId(null);
       setForm({
@@ -3230,9 +3248,11 @@ export default function Challan() {
     } catch (error) {
       console.error("Challan could not be saved", error);
       setFormError(
-        error?.code === "permission-denied"
+        error?.code === "permission-denied" || error?.code === "functions/permission-denied"
           ? "Your account is not permitted to save this Challan. Please contact an administrator."
-          : error?.message || "Could not save this Challan. Please try again.",
+          : error?.code === "functions/internal" || error?.code === "functions/not-found" || error?.code === "functions/unavailable"
+            ? "The Challan server could not complete this save. Your entries are still here. Ask the administrator to check the Firebase Functions deployment and logs before retrying."
+            : error?.message || "Could not save this Challan. Please try again.",
       );
     } finally {
       setSaving(false);
@@ -5136,9 +5156,7 @@ export default function Challan() {
                     <input
                       key={key}
                       className={key === "weight" ? "no-number-spinner" : undefined}
-                      type={
-                        key === "weight" || key === "pieces" ? "number" : "text"
-                      }
+                      type="text"
                       min={key === "pieces" ? "0" : undefined}
                       step={
                         key === "pieces"
@@ -5147,7 +5165,7 @@ export default function Challan() {
                             ? "any"
                             : undefined
                       }
-                      inputMode={key === "pieces" ? "numeric" : undefined}
+                      inputMode={key === "pieces" ? "numeric" : key === "weight" ? "decimal" : undefined}
                       value={
                         key === "size" ? normalizeSize(item[key]) : item[key]
                       }
@@ -5157,17 +5175,7 @@ export default function Challan() {
                         Boolean(formError && /Pieces/.test(formError))
                       }
                       onChange={(event) => {
-                        if (
-                          key !== "pieces" ||
-                          /^\d*$/.test(event.target.value)
-                        ) {
-                          itemChange(item.id, key, event.target.value);
-                          if (
-                            key === "pieces" &&
-                            /^\d*$/.test(event.target.value)
-                          )
-                            setFormError("");
-                        }
+                        itemChange(item.id, key, event.target.value);
                       }}
                       placeholder={key === "weight" ? "Weight (ct)" : key}
                     />
@@ -5175,9 +5183,8 @@ export default function Challan() {
                   {advancedEditing && (
                     <>
                       <input
-                        type="number"
-                        min="0"
-                        step="0.001"
+                        type="text"
+                        inputMode="decimal"
                         aria-label={`${item.sku} Return Weight`}
                         value={item.returnWeight ?? ""}
                         onChange={(event) =>
@@ -5189,9 +5196,8 @@ export default function Challan() {
                         }
                       />
                       <input
-                        type="number"
-                        min="0"
-                        step="1"
+                        type="text"
+                        inputMode="numeric"
                         aria-label={`${item.sku} Return Pieces`}
                         value={item.returnPieces ?? ""}
                         onChange={(event) =>
@@ -5214,9 +5220,8 @@ export default function Challan() {
                   )}
                   <input
                     className="no-number-spinner"
-                    type="number"
-                    min="0"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     required={Boolean(item.sku.trim())}
                     value={item.amount}
                     onChange={(event) =>
@@ -5225,9 +5230,8 @@ export default function Challan() {
                     placeholder="Price"
                   />{" "}
                   <input
-                    type="number"
-                    min="0"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
                     list="challan-discounts"
                     value={item.discount}
                     onChange={(event) =>
