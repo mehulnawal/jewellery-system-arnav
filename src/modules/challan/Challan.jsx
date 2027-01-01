@@ -1,4 +1,6 @@
 import { useInventoryDiscovery } from "../../hooks/useInventoryDiscovery.js";
+import { getFunctions, httpsCallable } from "firebase/functions";
+import { auth } from "../../firebase/config";
 import { runTransaction, setDoc } from "../../firebase/businessWrites.js";
 import InventoryPicker from "./InventoryPicker";
 import {
@@ -378,20 +380,22 @@ const stockError = (items, inventory) => {
     if (item.pieces !== "" && !isWholePieces(item.pieces))
       return "Pieces must be a whole number.";
     const key = item.inventoryId || item.sku;
-    const current = totals.get(key) || { weight: 0, pieces: 0 };
-    current.weight += Number(item.weight || 0);
+    const current = totals.get(key) || { weight: 0n, pieces: 0 };
+    try {
+      current.weight += weightMillis(item.weight || 0);
+    } catch {
+      return "Enter a valid Weight.";
+    }
     current.pieces += pieceValue(item.pieces);
     totals.set(key, current);
   }
   for (const [inventoryId, requested] of totals) {
-    const source = inventory.find(
-      (entry) => entry.id === inventoryId || entry.sku === inventoryId,
-    );
+    const source = inventory.find((entry) => entry.id === inventoryId);
     if (!source) continue;
-    if (requested.weight > Number(source.weight || 0))
-      return `Weight for ${source.sku} cannot exceed available ${Number(source.weight || 0).toFixed(3)} ct.`;
+    if (requested.weight > weightMillis(source.weight || 0))
+      return "Weight for " + source.sku + " cannot exceed available " + Number(source.weight || 0).toFixed(3) + " ct.";
     if (requested.pieces > stockPieces(source))
-      return `Pieces for ${source.sku} cannot exceed available ${stockPieces(source)} pcs.`;
+      return "Pieces for " + source.sku + " cannot exceed available " + stockPieces(source) + " pcs.";
   }
   return "";
 };
@@ -3196,7 +3200,6 @@ export default function Challan() {
         });
       } else {
         const saved = await createStageOneChallan(db, record, {
-          allowRepeatedInventoryItems: true,
           autoGenerateNumber: true,
         });
         Object.assign(record, saved);
@@ -3305,7 +3308,22 @@ export default function Challan() {
       };
     });
     const record = { ...previous, stage: 2 };
-    const saved = await runTransaction(db, async (tx) => {
+    const repeatedInventory = new Set(transitionItems.map((item) => item.sourceInventoryId)).size !== transitionItems.length;
+    const saved = repeatedInventory
+      ? await httpsCallable(getFunctions(auth.app), "repeatedChallanReturn")({
+          id: previous.id,
+          items: previous.items,
+          returns: returns.map((row) => ({
+            returnPieces: row.returnPieces,
+            returnWeight: row.returnWeight,
+            price: row.price ?? null,
+          })),
+          notes,
+        }).then(() => ({
+          ...record,
+          stage2Return: { items: transitionItems, notes, transitionedAtMs: Date.now() },
+        }))
+      : await runTransaction(db, async (tx) => {
       const challanRef = doc(db, "challans", previous.id);
       const latestSnapshot = await tx.get(challanRef);
       if (!latestSnapshot.exists() || Number(latestSnapshot.data().stage) !== 1)
@@ -3316,59 +3334,47 @@ export default function Challan() {
         throw new Error(
           "This Challan changed during return review. Reopen it and try again.",
         );
+      // Update each physical Inventory document once for all its lines.
+      const byInventory = new Map();
+      transitionItems.forEach((item, index) => {
+        if (!item.sourceInventoryId) throw new Error("Inventory identity missing for " + item.sku);
+        const total = byInventory.get(item.sourceInventoryId) || {
+          sku: item.sku, index, issuedWeight: 0n, issuedPieces: 0, returnWeight: 0n, returnPieces: 0,
+        };
+        if (total.sku !== item.sku) throw new Error("Linked Inventory SKU values disagree.");
+        total.issuedWeight += weightMillis(item.issuedWeight);
+        total.issuedPieces += item.issuedPieces;
+        total.returnWeight += weightMillis(item.returnWeight);
+        total.returnPieces += item.returnPieces;
+        if (!Number.isSafeInteger(total.issuedPieces) || !Number.isSafeInteger(total.returnPieces))
+          throw new Error("Inventory Pieces are too large.");
+        byInventory.set(item.sourceInventoryId, total);
+      });
       const inventorySnapshots = await Promise.all(
-        transitionItems.map((item) => {
-          if (!item.sourceInventoryId)
-            throw new Error(
-              `Cannot return ${item.sku}: this historical Challan has no Inventory record identity.`,
-            );
-          return tx.get(doc(db, "inventory", item.sourceInventoryId));
-        }),
+        [...byInventory.keys()].map((id) => tx.get(doc(db, "inventory", id))),
       );
       const now = Date.now();
-      transitionItems.forEach((item, index) => {
-        const inventorySnapshot = inventorySnapshots[index];
-        if (!inventorySnapshot.exists())
-          throw new Error(`Inventory item ${item.sku} is no longer available.`);
+      inventorySnapshots.forEach((inventorySnapshot) => {
+        const total = byInventory.get(inventorySnapshot.id);
+        if (!inventorySnapshot.exists()) throw new Error("Inventory item " + total.sku + " is no longer available.");
         const stock = inventorySnapshot.data();
+        if (stock.sku !== total.sku) throw new Error("Linked Inventory SKU changed.");
         const reservation = stock.challanReservations?.[previous.id];
-        if (
-          reservation &&
-          (reservation.weightMillis !==
-            Number(weightMillis(item.issuedWeight)) ||
-            reservation.pieces !== item.issuedPieces)
-        )
-          throw new Error(
-            "Inventory reservation changed. Reopen this Challan before processing the return.",
-          );
+        if (reservation && (reservation.weightMillis !== Number(total.issuedWeight) ||
+          reservation.pieces !== total.issuedPieces))
+          throw new Error("Inventory reservation changed. Reopen this Challan before processing the return.");
+        const pieces = wholePieces(stock.pieces ?? stock.quantity ?? stock.qty ?? 0, "Inventory Pieces") + total.returnPieces;
+        if (!Number.isSafeInteger(pieces)) throw new Error("Inventory Pieces are too large.");
         tx.update(inventorySnapshot.ref, {
-          weight: fromMillis(
-            weightMillis(stock.weight || 0) + weightMillis(item.returnWeight),
-          ),
-          pieces:
-            wholePieces(
-              stock.pieces ?? stock.quantity ?? stock.qty ?? 0,
-              "Inventory Pieces",
-            ) + item.returnPieces,
-          updatedAt: serverTimestamp(),
-          challanReturn: {
-            challanId: previous.id,
-            index,
-            id: crypto.randomUUID(),
-          },
-          ...(reservation
-            ? {
-                challanReservations: {
-                  ...stock.challanReservations,
-                  [previous.id]: {
-                    weightMillis:
-                      reservation.weightMillis -
-                      Number(weightMillis(item.returnWeight)),
-                    pieces: reservation.pieces - item.returnPieces,
-                  },
-                },
-              }
-            : {}),
+          weight: fromMillis(weightMillis(stock.weight || 0) + total.returnWeight),
+          pieces, updatedAt: serverTimestamp(),
+          challanReturn: { challanId: previous.id, index: total.index, id: crypto.randomUUID() },
+          ...(reservation ? { challanReservations: {
+            ...stock.challanReservations, [previous.id]: {
+              weightMillis: reservation.weightMillis - Number(total.returnWeight),
+              pieces: reservation.pieces - total.returnPieces,
+            },
+          } } : {}),
         });
       });
       const current = latestSnapshot.data();

@@ -20,9 +20,10 @@ const timestampMs = (value) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 const eventTime = (record) =>
-  timestampMs(record.stage2Return?.transitionedAtMs) ||
   timestampMs(record.stageHistory?.stage2?.enteredAt) ||
-  timestampMs(record.stageHistory?.stage2?.enteredAtMs);
+  timestampMs(record.stageHistory?.stage2?.enteredAtMs) ||
+  timestampMs(record.stage2Return?.transitionedAtMs);
+const returnTimeLabel = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "--";
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) =>
     ({
@@ -50,14 +51,14 @@ const buildPrintHtml = (rows, selectedDate, fromDate, toDate, receivedBy) => {
         <td>${escapeHtml(row.challanNo)}</td>
         <td>${escapeHtml(row.customer)}</td>
         <td>${escapeHtml(weightLabel(row.returnWeight))}</td>
-        <td>${escapeHtml(formatDate(row.returnDate))}</td>
+        <td>${escapeHtml(formatDate(row.returnDate))} ${escapeHtml(returnTimeLabel(row.returnAt))}</td>
         <td>${escapeHtml(receivedBy[row.id] || "")}</td>
       </tr>`,
     )
     .join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>Return Summary Slip</title><style>
     *{box-sizing:border-box}body{color:#172033;font:10pt Arial,sans-serif;margin:18px}h1{font-size:16pt;margin:0 0 10px;text-align:center;text-transform:uppercase}.summary{border-collapse:collapse;margin-bottom:10px;width:100%}.summary th,.summary td{border:1px solid #334155;padding:6px;text-align:left}.summary th{background:#eef2f7;width:22%}table.rows{border-collapse:collapse;table-layout:fixed;width:100%}.rows th,.rows td{border:1px solid #334155;padding:6px 4px;text-align:center;overflow-wrap:anywhere}.rows th{font-size:8pt;text-transform:uppercase}.rows tr{break-inside:avoid;page-break-inside:avoid}.rows .customer{text-align:left}.rows tfoot{font-weight:bold}.received-cell{min-height:26px}@page{size:A4 portrait;margin:10mm}@media print{body{margin:0}}
-    </style></head><body><h1>Return Summary Slip</h1><table class="summary"><tbody><tr><th>Date</th><td>${escapeHtml(dateLabel(selectedDate, fromDate, toDate))}</td><th>No. of Returns</th><td>${rows.length}</td></tr><tr><th>Total Returned Weight</th><td colspan="3">${escapeHtml(weightLabel(totalWeight))}</td></tr></tbody></table><table class="rows"><thead><tr><th>No.</th><th>Slip No. / Challan No.</th><th>Customer</th><th>Return Weight</th><th>Return Date</th><th>Received By</th></tr></thead><tbody>${tableRows || '<tr><td colspan="6">No returns found for this date.</td></tr>'}</tbody></table></body></html>`;
+    </style></head><body><h1>Return Summary Slip</h1><table class="summary"><tbody><tr><th>Date</th><td>${escapeHtml(dateLabel(selectedDate, fromDate, toDate))}</td><th>No. of Returns</th><td>${rows.length}</td></tr><tr><th>Total Returned Weight</th><td colspan="3">${escapeHtml(weightLabel(totalWeight))}</td></tr></tbody></table><table class="rows"><thead><tr><th>No.</th><th>Slip No. / Challan No.</th><th>Customer</th><th>Return Weight</th><th>Return Date / Time</th><th>Received By</th></tr></thead><tbody>${tableRows || '<tr><td colspan="6">No returns found for this date.</td></tr>'}</tbody></table></body></html>`;
 };
 
 export default function ReturnSummary() {
@@ -297,7 +298,7 @@ export default function ReturnSummary() {
                     </td>
                     <td>{row.customer}</td>
                     <td>{weightLabel(row.returnWeight)}</td>
-                    <td>{formatDate(row.returnDate)}</td>
+                    <td>{row.returnAt ? formatDate(row.returnDate) + " · " + returnTimeLabel(row.returnAt) : "--"}</td>
                     <td>
                       <select
                         aria-label={`Received by for Challan ${row.challanNo}`}

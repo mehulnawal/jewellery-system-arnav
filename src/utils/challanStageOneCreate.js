@@ -62,14 +62,11 @@ export function stageOneInventoryDeduction(item, stock) {
   };
 }
 // Manual creation and bulk import share this complete Stage 1 transaction.
-// Repeated physical inventory lines are opt-in for manual creation only.
+// Multiple lines may draw from the same physical Inventory document.
 export async function createStageOneChallan(
   db,
   record,
-  {
-    allowRepeatedInventoryItems = false,
-    autoGenerateNumber = false,
-  } = {},
+  { autoGenerateNumber = false } = {},
 ) {
   return runTransaction(db, async (tx) => {
     const now = Date.now();
@@ -93,14 +90,6 @@ export async function createStageOneChallan(
         record.id,
       );
     }
-    if (
-      !allowRepeatedInventoryItems &&
-      new Set(record.items.map((item) => item.inventoryId)).size !==
-      record.items.length
-    )
-      throw new Error(
-        "Each Challan line must use a different physical Inventory item.",
-      );
     const inventoryItems = new Map();
     for (const item of record.items) {
       if (!item.inventoryId)

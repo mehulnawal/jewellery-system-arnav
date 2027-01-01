@@ -97,3 +97,11 @@ export const businessResetWorker = onDocumentWritten(
     });
   },
 );
+
+import { processRepeatedChallanReturn } from "./challanReturn.mjs";
+export const repeatedChallanReturn = onCall({ timeoutSeconds: 60 }, request =>
+  processRepeatedChallanReturn(getFirestore(), request.auth, request.data));
+
+import { editRepeatedChallan } from "./challanEdit.mjs";
+export const repeatedChallanEdit = onCall({ timeoutSeconds: 60 }, request =>
+  editRepeatedChallan(getFirestore(), request.auth, request.data));

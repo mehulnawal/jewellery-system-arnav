@@ -99,13 +99,6 @@ export function validateImportedStageOneRows(items, inventory) {
   if (!items.some((item) => item.importRowNumber)) return [];
   const eligible = new Set(availableRows(inventory).map((row) => row.id));
   const physical = new Map(inventory.map((row) => [row.id, row]));
-  const selectedCounts = new Map();
-  for (const item of items)
-    if (item.inventoryId)
-      selectedCounts.set(
-        item.inventoryId,
-        (selectedCounts.get(item.inventoryId) || 0) + 1,
-      );
   const issues = [];
   for (const item of items) {
     if (!item.importRowNumber) continue;
@@ -129,15 +122,6 @@ export function validateImportedStageOneRows(items, inventory) {
     else if (!eligible.has(item.inventoryId))
       issues.push(
         issue(rowNumber, "SKU " + sku + " is unavailable for Challan issue."),
-      );
-    if (item.inventoryId && selectedCounts.get(item.inventoryId) > 1)
-      issues.push(
-        issue(
-          rowNumber,
-          "SKU " +
-            sku +
-            " selects the same physical Inventory item more than once in this Challan.",
-        ),
       );
     const dimensionError = widthError(item.width);
     if (dimensionError)
