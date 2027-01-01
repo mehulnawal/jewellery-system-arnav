@@ -248,7 +248,7 @@ export function buildChallanPrint(record) {
       .join("") +
     "</tr>";
   const pageCount = Math.max(1, Math.ceil(items.length / ITEMS_PER_PRINT_PAGE));
-  const copy = (label, { includeCourierService, includeNotes }) =>
+  const copy = (label, { includeCourierService }) =>
     Array.from({ length: pageCount }, (_, pageIndex) => {
       const start = pageIndex * ITEMS_PER_PRINT_PAGE;
       const pageItems = items.slice(start, start + ITEMS_PER_PRINT_PAGE);
@@ -259,12 +259,12 @@ export function buildChallanPrint(record) {
     ${record.paymentSummary && stage === 3 ? `<p class="settlement">Paid to Date: ${amountOrUnknown(record.paymentSummary.amountPaid)} · Discount to Date: ${amountOrUnknown(record.paymentSummary.settlementDiscountAmount)} · Outstanding Amount: ${amountOrUnknown(record.paymentSummary.remaining)}</p>` : ""}
     ${settlement ? `<p class="settlement">Paid: ${amountOrUnknown(settlement.amountPaid)} · Settlement Discount: ${amountOrUnknown(settlement.settlementDiscountAmount)} · Actual Received: ${amountOrUnknown(settlement.actualReceivedAmount)} · <strong>Outstanding Amount: ${amountOrUnknown(settlement.remaining)}</strong></p>` : ""}
     ${includeCourierService ? `<p class="notes"><strong>Courier Service:</strong> ${angadiaServiceText(record)}</p>` : ""}
-    ${includeNotes ? `<p class="notes"><strong>Notes:</strong> ${escape(record.notes || "-")}</p>` : ""}
+    ${typeof record.notes === "string" && record.notes.trim() ? `<p class="notes"><strong>Notes:</strong> ${escape(record.notes.trim())}</p>` : ""}
     <div class="signature ${stage <= 2 ? "signature-stage-one" : "signature-customer-only"}">${stage <= 2 ? '<span>Issuer Signature</span>' : ""}<span>Customer Signature</span></div></div>` : ""}</section>`;
     });
-  const copies = copy("ORIGINAL", { includeCourierService: true, includeNotes: false });
+  const copies = copy("ORIGINAL", { includeCourierService: true });
   if (stage === 1)
-    copies.push(...copy("DUPLICATE", { includeCourierService: false, includeNotes: false }));
+    copies.push(...copy("DUPLICATE", { includeCourierService: false }));
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escape(record.number)}</title><style>
     *{box-sizing:border-box}
     body{font-family:Arial,sans-serif;color:#172033;background:#fff;width:${PRINT_WIDTH_MM}mm;margin:12px auto}
