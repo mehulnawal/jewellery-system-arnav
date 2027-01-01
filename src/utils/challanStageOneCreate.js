@@ -1,3 +1,4 @@
+import { groupChallanStockItems } from "./challanStockItems.js";
 import { doc, serverTimestamp } from "firebase/firestore";
 import { runTransaction } from "../firebase/businessWrites.js";
 import { normalizeSize } from "./dimensions.js";
@@ -146,6 +147,7 @@ export async function createStageOneChallan(
     const savedRecord = {
       ...challanRecord,
       items: issuedItems,
+      stockItems: groupChallanStockItems(issuedItems),
       createdAt: serverTimestamp(),
       createdAtMs: now,
       stageHistory: { stage1: { enteredAtMs: now } },

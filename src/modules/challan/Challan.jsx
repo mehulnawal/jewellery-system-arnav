@@ -1,6 +1,5 @@
+import { groupChallanStockItems, needsChallanStockSummary, legacyChallanStockSummary } from "../../utils/challanStockItems.js";
 import { useInventoryDiscovery } from "../../hooks/useInventoryDiscovery.js";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { auth } from "../../firebase/config";
 import { runTransaction, setDoc } from "../../firebase/businessWrites.js";
 import InventoryPicker from "./InventoryPicker";
 import {
@@ -3249,14 +3248,36 @@ export default function Challan() {
       console.error("Challan could not be saved", error);
       setFormError(
         error?.code === "permission-denied" || error?.code === "functions/permission-denied"
-          ? "Your account is not permitted to save this Challan. Please contact an administrator."
+          ? "Save was denied. Check your Challan permissions and that the latest Firestore Rules are published. Your entries are still here."
           : error?.code === "functions/internal" || error?.code === "functions/not-found" || error?.code === "functions/unavailable"
-            ? "The Challan server could not complete this save. Your entries are still here. Ask the administrator to check the Firebase Functions deployment and logs before retrying."
+            ? "The save could not be confirmed. Check the Challan list before retrying, and verify the Firestore connection and rules."
             : error?.message || "Could not save this Challan. Please try again.",
       );
     } finally {
       setSaving(false);
     }
+  };
+  const prepareLegacyStockSummaries = async () => {
+    if (!isAdmin) return;
+    const pending = records.filter(needsChallanStockSummary);
+    if (!pending.length) return;
+    if (!window.confirm("Prepare derived stock summaries for " + pending.length + " older Challans? Original rows and stock quantities will stay unchanged.")) return;
+    let completed = 0, failed = 0;
+    for (const record of pending) {
+      try {
+        await runTransaction(db, async tx => {
+          const ref = doc(db, "challans", record.id);
+          const snap = await tx.get(ref);
+          if (!snap.exists() || !needsChallanStockSummary(snap.data())) return;
+          tx.update(ref, legacyChallanStockSummary(snap.data()));
+        });
+        completed++;
+      } catch (error) {
+        console.error("Challan stock summary preparation failed", record.id, error);
+        failed++;
+      }
+    }
+    window.alert("Stock summaries prepared: " + completed + ". Failed: " + failed + ".");
   };
   const addItem = () => {
     const next = blank();
@@ -3327,23 +3348,12 @@ export default function Challan() {
           : {}),
       };
     });
+    const currentStockIndex = (source, id, fallback) => source.stockItems
+      ? source.stockItems.findIndex(row => row.sourceInventoryId === id) : fallback;
+    if (!previous.stockItems && new Set(transitionItems.map(row => row.sourceInventoryId)).size !== transitionItems.length)
+      throw new Error("This older Challan has repeated stock links. Its stock summary needs reconciliation before return.");
     const record = { ...previous, stage: 2 };
-    const repeatedInventory = new Set(transitionItems.map((item) => item.sourceInventoryId)).size !== transitionItems.length;
-    const saved = repeatedInventory
-      ? await httpsCallable(getFunctions(auth.app), "repeatedChallanReturn")({
-          id: previous.id,
-          items: previous.items,
-          returns: returns.map((row) => ({
-            returnPieces: row.returnPieces,
-            returnWeight: row.returnWeight,
-            price: row.price ?? null,
-          })),
-          notes,
-        }).then(() => ({
-          ...record,
-          stage2Return: { items: transitionItems, notes, transitionedAtMs: Date.now() },
-        }))
-      : await runTransaction(db, async (tx) => {
+    const saved = await runTransaction(db, async (tx) => {
       const challanRef = doc(db, "challans", previous.id);
       const latestSnapshot = await tx.get(challanRef);
       if (!latestSnapshot.exists() || Number(latestSnapshot.data().stage) !== 1)
@@ -3388,7 +3398,8 @@ export default function Challan() {
         tx.update(inventorySnapshot.ref, {
           weight: fromMillis(weightMillis(stock.weight || 0) + total.returnWeight),
           pieces, updatedAt: serverTimestamp(),
-          challanReturn: { challanId: previous.id, index: total.index, id: crypto.randomUUID() },
+          challanReturn: { challanId: previous.id,
+            index: currentStockIndex(previous, inventorySnapshot.id, total.index), id: crypto.randomUUID() },
           ...(reservation ? { challanReservations: {
             ...stock.challanReservations, [previous.id]: {
               weightMillis: reservation.weightMillis - Number(total.returnWeight),
@@ -3407,6 +3418,7 @@ export default function Challan() {
           stage2: { enteredAtMs: now, enteredAt: serverTimestamp() },
         },
         stage2Return: {
+          ...(current.stockItems ? { stockItems: groupChallanStockItems(transitionItems) } : {}),
           items: transitionItems,
           notes,
           transitionedAtMs: now,
@@ -5394,6 +5406,9 @@ export default function Challan() {
           </p>{" "}
         </div>{" "}
         <div className="challan-list-actions">
+          {isAdmin && records.some(needsChallanStockSummary) && (
+            <button type="button" onClick={prepareLegacyStockSummaries}>Prepare older Challan stock summaries</button>
+          )}
           {" "}
           <button
             className="primary"

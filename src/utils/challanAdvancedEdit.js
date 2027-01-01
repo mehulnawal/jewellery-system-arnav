@@ -1,31 +1,16 @@
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { doc, serverTimestamp } from "firebase/firestore";
 import { runTransaction } from "../firebase/businessWrites.js";
 import { prepareNumberClaim } from "./numberRegistry.js";
 import { canEditChallan } from "./challanEditWindow.js";
 import { challanStockRestoration } from "./challanCalculations.js";
 
-import { advancedEditSnapshot, advancedEditUpdate, advancedStockChanges } from "../../functions/shared/challanAdvanced.js";
-export { advancedEditRows, advancedEditPreview, advancedEditSnapshot, advancedEditUpdate, advancedStockChanges } from "../../functions/shared/challanAdvanced.js";
+import { advancedEditSnapshot, advancedEditUpdate, advancedStockChanges } from "./challanAdvanced.js";
+export { advancedEditRows, advancedEditPreview, advancedEditSnapshot, advancedEditUpdate, advancedStockChanges } from "./challanAdvanced.js";
 const stable = (value) => value?.toMillis ? value.toMillis() : Array.isArray(value) ? value.map(stable) : value && typeof value === "object"
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
 const equal = (a, b) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 
 export async function saveAdvancedChallanEdit(db, previous, form, user, now) {
-  const repeated = rows => {
-    const ids = (rows || []).map(row => row.inventoryId || row.sourceInventoryId).filter(Boolean);
-    return new Set(ids).size !== ids.length;
-  };
-  if (repeated(previous.items) || repeated(form.items)) {
-    const reviewed = advancedEditSnapshot(previous);
-    const clean = value => JSON.parse(JSON.stringify(value));
-    const { update } = advancedEditUpdate(previous, form);
-    await httpsCallable(getFunctions(db.app), "repeatedChallanEdit")({
-      id: previous.id, reviewed: clean(reviewed), form: clean(form),
-    });
-    return { ...previous, ...update };
-  }
-
   const reviewed = advancedEditSnapshot(previous);
   const editId = crypto.randomUUID();
   return runTransaction(db, async (tx) => {
@@ -72,11 +57,19 @@ export async function saveAdvancedChallanEdit(db, previous, form, user, now) {
           .map((stock) => [stock.id, stock.data()]),
       );
       changes = advancedStockChanges(current, after, stocks, previous.id);
+      const oldStock = current.stockItems || current.items;
+      const newStock = after.stockItems;
+      if (!current.stockItems && new Set(current.items.map(row => row.sourceInventoryId || row.inventoryId)).size !== current.items.length)
+        throw new Error("This older Challan has repeated stock links. Its stock summary needs reconciliation before editing.");
+      changes = changes.map(change => ({ ...change,
+        oldIndex: oldStock.findIndex(row => (row.sourceInventoryId || row.inventoryId) === change.inventoryId),
+        newIndex: newStock.findIndex(row => (row.sourceInventoryId || row.inventoryId) === change.inventoryId),
+      }));
       update.stockEdit = {
         id: editId,
         actorUid: user.uid,
         at: serverTimestamp(),
-        inventoryIds: update.items.map((item) => item.inventoryId),
+        inventoryIds: newStock.map((item) => item.inventoryId),
       };
     }
     // All reads (including number reservations) finish before the first write.

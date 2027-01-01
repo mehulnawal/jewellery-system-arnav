@@ -1,3 +1,4 @@
+import { groupChallanStockItems } from "./challanStockItems.js";
 import { normalizeSize } from "./dimensions.js";
 import { stageOneEditSnapshot } from "./challanEditSnapshot.js";
 import { challanStockRestoration, fromCents, fromMillis, invoiceFromStageTwo, moneyCents,
@@ -151,6 +152,7 @@ export function advancedEditUpdate(record, form) {
   const update = {
     ...metadata,
     items,
+    stockItems: groupChallanStockItems(items),
     amount: totals.amount,
     discountAmount: totals.discountAmount,
     netAmount: totals.netAmount,
@@ -160,7 +162,7 @@ export function advancedEditUpdate(record, form) {
     ...(stage > 1
       ? {
           stage2Prices: {},
-          stage2Return: { ...record.stage2Return, items: returned },
+          stage2Return: { ...record.stage2Return, items: returned, stockItems: groupChallanStockItems(returned) },
         }
       : {}),
   };

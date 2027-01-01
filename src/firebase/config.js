@@ -1,5 +1,4 @@
 ﻿import { initializeApp, getApp, getApps } from "firebase/app";
-import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 export const firebaseConfig = {
@@ -24,7 +23,6 @@ export const db = getFirestore(app);
 if (localEmulators) {
   connectAuthEmulator(auth, "http://127.0.0.1:9298", { disableWarnings: true });
   connectFirestoreEmulator(db, "127.0.0.1", 8180);
-  connectFunctionsEmulator(getFunctions(app), "127.0.0.1", 5001);
 }
 if (import.meta.env.DEV)
   console.info("[Firebase target]", {

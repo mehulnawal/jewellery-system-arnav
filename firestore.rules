@@ -255,31 +255,48 @@ service cloud.firestore {
           && profile().permissions.hasAny(['challan-stage-' + string(stage)])
           && request.time < challanStageStart(data) + duration.value(60, 'm'));
     }
+    // An administrator may add derived stock summaries to legacy records.
+    // Original items, returns and all financial fields remain unchanged.
+    function challanStockSummaryMigrationAllowed() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return admin() && !before.keys().hasAny(['stockItems'])
+        && after.stockItems is list && after.stockItems.size() > 0
+        && after.stockItems.size() <= before.items.size()
+        && after.diff(before).affectedKeys().hasOnly(['stockItems', 'stage2Return'])
+        && (before.stage == 1 ? after.get('stage2Return', {}) == before.get('stage2Return', {})
+          : after.stage2Return.diff(before.stage2Return).affectedKeys().hasOnly(['stockItems'])
+            && after.stage2Return.stockItems is list
+            && after.stage2Return.stockItems.size() == after.stockItems.size());
+    }
     function challanAdvancedEditAllowed() {
       let before = resource.data;
       let after = request.resource.data;
       let changed = after.diff(before).affectedKeys();
       return before.stage in [1, 2, 3] && after.stage == before.stage && challanEditActor(before)
-        && changed.hasOnly(['number', 'party', 'date', 'notes', 'angadiaService', 'items', 'amount', 'discount', 'discountAmount', 'netAmount', 'stage2Return', 'stage2Prices', 'finalInvoice', 'stockEdit', 'updatedAt'])
+        && changed.hasOnly(['number', 'party', 'date', 'notes', 'angadiaService', 'items', 'amount', 'discount', 'discountAmount', 'netAmount', 'stage2Return', 'stage2Prices', 'finalInvoice', 'stockEdit', 'stockItems', 'updatedAt'])
         && after.updatedAt == request.time
         && after.stockEdit.keys().hasOnly(['id', 'actorUid', 'at', 'inventoryIds'])
         && after.stockEdit.id is string && after.stockEdit.id != before.get('stockEdit', {}).get('id', '')
         && after.stockEdit.actorUid == request.auth.uid && after.stockEdit.at == request.time
         && after.items is list && after.items.size() > 0
-        && after.stockEdit.inventoryIds is list && after.stockEdit.inventoryIds.size() == after.items.size()
-        && after.stockEdit.inventoryIds.toSet().size() == after.items.size()
+        && after.stockEdit.inventoryIds is list && after.stockEdit.inventoryIds.size() == challanStockItems(after).size()
+        && after.stockEdit.inventoryIds.toSet().size() == challanStockItems(after).size()
         && (before.stage == 1 ? !changed.hasAny(['stage2Return', 'stage2Prices', 'finalInvoice'])
           : (after.stage2Return.items.size() == after.items.size()
-            && after.stage2Return.diff(before.stage2Return).affectedKeys().hasOnly(['items'])
+            && after.stage2Return.diff(before.stage2Return).affectedKeys().hasOnly(['items', 'stockItems'])
             && after.stage2Prices == {}))
         && !before.keys().hasAny(['finalSettlement', 'settlementPayments'])
         && (before.stage in [1, 2] ? !after.keys().hasAny(['finalInvoice'])
           : after.finalInvoice.diff(before.finalInvoice).affectedKeys().hasOnly(['items', 'calculationVersion', 'grossAmount', 'stage1DiscountAmount', 'stage1NetAmount', 'finalInvoiceAmount']));
     }
+    function challanStockItems(data) { return data.get('stockItems', data.items); }
+    function challanReturnItems(data) { return data.stage2Return.get('stockItems', data.stage2Return.items); }
     function challanStockRowValid(data, index, entry, sku) {
-      let row = index >= 0 && index < data.items.size() ? data.items[index] : {};
-      let returned = data.stage == 1 ? {'returnWeight': 0, 'returnPieces': 0} : (index >= 0 && index < data.stage2Return.items.size() ? data.stage2Return.items[index] : {});
-      return index == -1 || (index >= 0 && index < data.items.size()
+      let rows = challanStockItems(data);
+      let row = index >= 0 && index < rows.size() ? rows[index] : {};
+      let returned = data.stage == 1 ? {'returnWeight': 0, 'returnPieces': 0} : (index >= 0 && index < challanReturnItems(data).size() ? challanReturnItems(data)[index] : {});
+      return index == -1 || (index >= 0 && index < rows.size()
         && row.get('sourceInventoryId', row.get('inventoryId', '')) == entry && row.sku == sku
         && row.weight is number && row.weight > 0 && row.pieces is int && row.pieces >= 0
         && returned.returnWeight is number && returned.returnWeight >= 0 && returned.returnWeight <= row.weight
@@ -287,8 +304,8 @@ service cloud.firestore {
     }
     function challanReserved(data, index, weight) {
       return index == -1 ? 0 : (weight
-        ? math.round(data.items[index].weight * 1000) - (data.stage == 1 ? 0 : math.round(data.stage2Return.items[index].returnWeight * 1000))
-        : data.items[index].pieces - (data.stage == 1 ? 0 : data.stage2Return.items[index].returnPieces));
+        ? math.round(challanStockItems(data)[index].weight * 1000) - (data.stage == 1 ? 0 : math.round(challanReturnItems(data)[index].returnWeight * 1000))
+        : challanStockItems(data)[index].pieces - (data.stage == 1 ? 0 : challanReturnItems(data)[index].returnPieces));
     }
     function challanAdvancedInventoryUpdate(entry) {
       let next = request.resource.data;
@@ -322,7 +339,7 @@ service cloud.firestore {
       let marker = request.resource.data.challanReturn;
       let before = get(/databases/$(database)/documents/challans/$(marker.challanId)).data;
       let after = getAfter(/databases/$(database)/documents/challans/$(marker.challanId)).data;
-      let row = after.stage2Return.items[marker.index];
+      let row = challanReturnItems(after)[marker.index];
       let reservation = resource.data.get('challanReservations', {}).get(marker.challanId, null);
       return before.stage == 1 && after.stage == 2
         && (admin() || (activeOrGraceEmployee() && profile().permissions.hasAny(['challan-stage-2'])))
@@ -330,7 +347,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weight', 'pieces', 'updatedAt', 'challanReturn', 'challanReservations'])
         && challanStockRowValid(before, marker.index, entry, resource.data.sku)
         && challanStockRowValid(after, marker.index, entry, resource.data.sku)
-        && before.items[marker.index].weight == row.issuedWeight && before.items[marker.index].pieces == row.issuedPieces
+        && challanStockItems(before)[marker.index].weight == row.issuedWeight && challanStockItems(before)[marker.index].pieces == row.issuedPieces
         && math.round(request.resource.data.weight * 1000) == math.round(resource.data.weight * 1000) + math.round(row.returnWeight * 1000)
         && request.resource.data.pieces == resource.data.get('pieces', resource.data.get('quantity', resource.data.get('qty', 0))) + row.returnPieces
         && (reservation == null ? request.resource.data.get('challanReservations', {}) == resource.data.get('challanReservations', {})
@@ -512,7 +529,9 @@ service cloud.firestore {
     }
     function challanUpdateAllowed() {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
-      return changed.hasAny(['angadiaService']) && changed.hasOnly(['angadiaService', 'updatedAt'])
+      return changed.hasAny(['stockItems']) && !changed.hasAny(['stockEdit'])
+        && !changed.hasAny(['items', 'stage']) ? challanStockSummaryMigrationAllowed()
+        : changed.hasAny(['angadiaService']) && changed.hasOnly(['angadiaService', 'updatedAt'])
         ? angadiaServiceUpdateAllowed()
         : changed.hasAny(['stockEdit']) ? challanAdvancedEditAllowed()
         : changed.hasAny(['settlementCorrections'])
