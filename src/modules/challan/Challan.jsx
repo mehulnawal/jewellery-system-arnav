@@ -1,3 +1,4 @@
+import { prepareLegacyChallan } from "../../utils/challanLegacyPreparation.js";
 import { groupChallanStockItems, needsChallanStockSummary, legacyChallanStockSummary } from "../../utils/challanStockItems.js";
 import { useInventoryDiscovery } from "../../hooks/useInventoryDiscovery.js";
 import { runTransaction, setDoc } from "../../firebase/businessWrites.js";
@@ -3285,10 +3286,18 @@ export default function Challan() {
     setFocusSkuId(next.id);
   };
   const advance = async (id) => {
-    const previous = records.find((record) => record.id === id);
+    let previous = records.find((record) => record.id === id);
     if (!previous || previous.stage >= 4) return;
     const requiredStage = Number(previous.stage) + 1;
     if (!hasStagePermission(requiredStage)) return;
+    if (needsChallanStockSummary(previous)) {
+      try {
+        previous = await prepareLegacyChallan(db, previous, user);
+      } catch (error) {
+        window.alert(error.message || "Could not prepare this Challan.");
+        return;
+      }
+    }
     if (previous.stage === 1) {
       setStageTwoCandidate(previous);
       return;
@@ -3762,6 +3771,7 @@ export default function Challan() {
       if (!snapshot.exists() || !editAllowed(snapshot.data(), user, checkedAt))
         throw new Error("This Challan is no longer editable.");
       record = { id: snapshot.id, ...snapshot.data() };
+      if (Number(record.stage) < 4) record = await prepareLegacyChallan(db, record, user);
     } catch (error) {
       window.alert(
         error.message || "This Challan could not be opened for editing.",
